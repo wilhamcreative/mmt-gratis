@@ -1,0 +1,15 @@
+Paket rilis aplikasi MMT Gratis (GitHub Pages)
+==============================================
+Isi folder ini diunggah apa adanya ke repositori GitHub (mis. darulhisan/mmt-gratis), lalu
+Settings > Pages > Deploy from a branch > main / (root).
+
+Sebelum diunggah, buka index.html dengan editor teks, cari:
+    const SERVER={url:"",clientId:""};
+lalu isi URL Web App Apps Script (/exec) dan OAuth Client ID. Lihat "Panduan pasang backend MMT Gratis.pdf".
+
+File:
+  index.html              aplikasi (satu file)
+  manifest.webmanifest    agar bisa "Tambahkan ke layar utama" seperti aplikasi
+  sw.js                   agar aplikasi tetap terbuka tanpa sinyal
+  icon-*.png              ikon aplikasi
+Setiap kali index.html diperbarui, unggah ulang index.html dan sw.js bersama-sama.
