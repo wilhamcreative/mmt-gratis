@@ -202,7 +202,7 @@ body.adm main{max-width:none;padding:0}
 .tplrow{display:flex;gap:6px;overflow-x:auto;padding:2px 0 6px;scrollbar-width:thin}
 .tplrow button,.sugrow button{flex:none;border:1.5px solid #c9cfe0;background:#fff;color:#1d2433;border-radius:999px;padding:7px 13px;font:inherit;font-size:14px;cursor:pointer}
 .tplrow button[aria-pressed=true]{background:#0C1A69;border-color:#0C1A69;color:#fff}
-.sugrow{display:flex;flex-wrap:wrap;gap:6px}.sugrow button{padding:4px 10px;font-size:13px;border-style:dashed}
+.sugrow{display:flex;flex-wrap:wrap;gap:6px}.sugrow button{padding:6px 12px;min-height:36px;font-size:13px;border-style:dashed}
 .lwdots{display:flex;gap:6px;justify-content:center}.lwdots i{width:9px;height:9px;border-radius:50%;background:#d0d5dd}.lwdots i.on{background:#EC9B1B}.lwdots i.done{background:#0f7a4a}
 .lwbig{min-height:120px!important;font-size:18px!important;flex-direction:column;gap:6px}
 .lwth{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.lwth figure{margin:0}.lwth img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;border:1px solid #e4e7ec;background:#f2f4f7}.lwth figcaption{font-size:12px;color:#475467;text-align:center}
@@ -14441,8 +14441,17 @@ function seed(){
  return {users:U,recs,batches,sjs:[sjG,...sjs],outbox:[],cnt:{sj:{"2026-12":3},bd:{"2026-12":2},mmt:{"2026-12":R.length},reg:{"2026-12":4}},set:{...DEF_SET},next:recs.length+1};
 }
 const pakaiFid=(k,v)=>{if(v&&typeof v==="object"&&v.fid){for(const b of ["src","svg"])if(typeof v[b]==="string"&&!v[b].startsWith("fid:"))return {...v,[b]:"fid:"+v.fid}}return v};
-function save(){try{localStorage.setItem(dbKey(),JSON.stringify(DB,(k,v)=>{v=pakaiFid(k,v);return k==="hd"&&!(v&&v.fid)?undefined:v}))}catch(_){/* kuota penuh: tetap jalan di memori */}if(BE.sid)beJadwal()}
-function load(){try{const s=localStorage.getItem(dbKey());if(s){DB=JSON.parse(s);DB.set={...DEF_SET,...DB.set};return}}catch(_){}DB=SRV()?dbKosong():seed();save()}
+/* foto & desain besar yang belum ada di server disimpan di IndexedDB (kapasitas besar); localStorage hanya menyimpan penanda "lid:<id>" */
+const LSTORE=new WeakMap();let LID_OK=typeof indexedDB!=="undefined";
+const pakaiLid=(k,v)=>{v=pakaiFid(k,v);if(LID_OK&&v&&typeof v==="object"&&!Array.isArray(v)&&!v.fid){for(const b of ["src","svg"]){const s=v[b];if(typeof s==="string"&&s.length>3000&&!s.startsWith("lid:")&&!s.startsWith("fid:")){let m=LSTORE.get(v)||{};if(m[b]!==s){const id="L"+Date.now().toString(36)+Math.random().toString(36).slice(2,8);m={...m,[b]:s,[b+"Id"]:id};LSTORE.set(v,m);IDB.set(id,s)}return {...v,[b]:"lid:"+m[b+"Id"]}}}}return v};
+function save(){try{localStorage.setItem(dbKey(),JSON.stringify(DB,(k,v)=>{v=pakaiLid(k,v);return k==="hd"&&!(v&&(v.fid||/^lid:/.test(v.src||"")))?undefined:v}));save.gagal=0}catch(_){if(!save.gagal){save.gagal=1;setTimeout(()=>toast("Memori browser penuh: data terbaru belum tersimpan di HP. Sambungkan internet agar terkirim ke server."),0)}}if(BE.sid)beJadwal()}
+let SIAP=Promise.resolve(0);
+/* data dari server/impor/versi lama bisa tidak lengkap: pastikan kolom daftar selalu ada agar tampilan tidak crash */
+function normRec(r){if(!r||typeof r!=="object")return r;for(const k of ["log","req","sedia"])if(!Array.isArray(r[k]))r[k]=r[k]==null?[]:[].concat(r[k]);for(const k of ["nama","pemilik","kel","kec","alamat"])if(r[k]==null)r[k]="";if(!r.status)r.status="diajukan";return r}
+async function uraiLokal(){const tasks=[],pakai=new Set();const walk=o=>{if(!o||typeof o!=="object")return;if(Array.isArray(o)){o.forEach(walk);return}for(const b of ["src","svg"])if(typeof o[b]==="string"&&o[b].startsWith("lid:"))tasks.push([o,b]);for(const k of Object.keys(o))if(o[k]&&typeof o[k]==="object")walk(o[k])};walk(DB);
+ for(const [o,b] of tasks){const id=o[b].slice(4);pakai.add(id);const v=await IDB.get(id);if(typeof v==="string"){o[b]=v;const m=LSTORE.get(o)||{};m[b]=v;m[b+"Id"]=id;LSTORE.set(o,m)}else o[b]=""}
+ const boot=Date.now()-5000;IDB.bersih(k=>/^L/.test(k)&&!pakai.has(k)&&parseInt(k.slice(1,9),36)<boot);return tasks.length}
+function load(){try{const s=localStorage.getItem(dbKey());if(s){DB=JSON.parse(s);DB.set={...DEF_SET,...DB.set};(DB.recs||(DB.recs=[])).forEach(normRec);SIAP=uraiLokal().then(n=>{if(n)go();return n}).catch(()=>0);return}}catch(_){}DB=SRV()?dbKosong():seed();save()}
 function dbKosong(){return {users:[],recs:[],batches:[],sjs:[],outbox:[],cnt:{},notif:[],pmsg:[],apr:[],impLog:[],set:{...DEF_SET},next:1}}
 /* ===================== SERVER: Google Apps Script + Sheets + Drive ===================== */
 const SERVER={url:"https://script.google.com/macros/s/AKfycbz7EElHPEzhGoVO7M8EX7kJ4FExyRec4gM_rjDyWRt9fU8ryzlNwe9MwbWOc6q5cCjq/exec",clientId:"166689302714-ake4p2jupaigmn5a2c0n9dm1to8riupi.apps.googleusercontent.com"}; /* diisi saat pemasangan, lihat Panduan pasang backend */
@@ -14457,7 +14466,8 @@ async function api(act,body={}){const s=SRV();if(!s)throw new Error("Server belu
  if(!j.ok&&j.err==="SESI_HABIS"){BE.sid=null;simpanSesi();beStatus("Sesi habis, silakan masuk lagi");toast("Sesi habis. Silakan masuk lagi.");S.user=null;go();throw new Error("Sesi habis")}if(!j.ok)throw new Error(j.err||"Gagal");return j}
 const IDB={db:null,async open(){if(this.db)return this.db;return this.db=await new Promise((ok,no)=>{const r=indexedDB.open("mmt-berkas",1);r.onupgradeneeded=()=>r.result.createObjectStore("f");r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})},
  async get(k){try{const db=await this.open();return await new Promise(ok=>{const q=db.transaction("f").objectStore("f").get(k);q.onsuccess=()=>ok(q.result);q.onerror=()=>ok(undefined)})}catch(_){return undefined}},
- async set(k,v){try{const db=await this.open();await new Promise(ok=>{const tx=db.transaction("f","readwrite");tx.objectStore("f").put(v,k);tx.oncomplete=ok;tx.onerror=ok})}catch(_){}}};
+ async set(k,v){try{const db=await this.open();await new Promise(ok=>{const tx=db.transaction("f","readwrite");tx.objectStore("f").put(v,k);tx.oncomplete=ok;tx.onerror=ok})}catch(_){LID_OK=false}},
+ async bersih(hapus){try{const db=await this.open();const keys=await new Promise(ok=>{const q=db.transaction("f").objectStore("f").getAllKeys();q.onsuccess=()=>ok(q.result||[]);q.onerror=()=>ok([])});const tx=db.transaction("f","readwrite"),st=tx.objectStore("f");keys.filter(k=>hapus(String(k))).forEach(k=>st.delete(k))}catch(_){}}};
 const serRec=r=>JSON.parse(JSON.stringify(r,pakaiFid));
 function recHash(r){const s=JSON.stringify(r,pakaiFid);let h=0;for(let i=0;i<s.length;i+=7)h=(h*31+s.charCodeAt(i))|0;return h+":"+s.length}
 /* foto & desain besar disimpan sebagai berkas Drive; di data hanya tersisa "fid:<id>" */
@@ -14469,7 +14479,7 @@ async function beUraiBerkas(r,denganHD){const tasks=[];const walk=o=>{if(!o||typ
  for(const [o,b] of tasks){const fid=o[b].slice(4);o.fid=fid;let v=await IDB.get(fid);if(!v){try{v=(await api("ambil",{fid})).data;await IDB.set(fid,v)}catch(e){continue}}o[b]=v}}
 async function siapHD(recs){if(!SRV())return;for(const r of recs)if(r)await beUraiBerkas(r,true)}
 function beJadwal(){clearTimeout(BE.t);BE.t=setTimeout(beKirim,1500)}
-async function beKirim(){if(!BE.sid||!SRV())return;if(BE.busy){BE.tunda=true;return}if(isOff()){beStatus("Tanpa sinyal: perubahan menunggu dikirim");return}BE.busy=true;
+async function beKirim(){if(!BE.sid||!SRV())return;await SIAP;if(BE.busy){BE.tunda=true;return}if(isOff()){beStatus("Tanpa sinyal: perubahan menunggu dikirim");return}BE.busy=true;
  try{const dirty=DB.recs.filter(r=>BE.hash[r.id]!==recHash(r));for(const r of dirty)await beUnggahBerkas(r);
   const recs=dirty.map(serRec),meta={};for(const k of META)if(DB[k]!==undefined&&(isAdmin()||META_P.includes(k))){const h=JSON.stringify(DB[k]);if(BE.mhash[k]!==h)meta[k]=DB[k]}
   if(!recs.length&&!Object.keys(meta).length){beStatus("Tersinkron "+jamNow());return}
@@ -14481,8 +14491,8 @@ async function beKirim(){if(!BE.sid||!SRV())return;if(BE.busy){BE.tunda=true;ret
 function saveLokal(){const s=BE.sid;BE.sid=null;save();BE.sid=s}
 const jamNow=()=>new Intl.DateTimeFormat("id-ID",{timeZone:TZ,hour:"2-digit",minute:"2-digit"}).format(new Date());
 const sibukKetik=()=>!!$("modal").innerHTML||S.tab==="baru"||/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName||"");
-async function beTarik(semua){if(!BE.sid||!SRV()||isOff())return;try{const j=await api("tarik",{since:semua?"":BE.since});let ubah=false;
-  for(const x of j.recs){delete x._ver;const cur=rec(x.id);if(cur&&BE.hash[cur.id]&&BE.hash[cur.id]!==recHash(cur))continue;await beUraiBerkas(x,false);if(cur){for(const k of Object.keys(cur))delete cur[k];Object.assign(cur,x)}else DB.recs.push(x);BE.hash[x.id]=recHash(cur||x);ubah=true}
+async function beTarik(semua){if(!BE.sid||!SRV()||isOff())return;await SIAP;try{const j=await api("tarik",{since:semua?"":BE.since});let ubah=false;
+  for(const x of j.recs){delete x._ver;normRec(x);const cur=rec(x.id);if(cur&&BE.hash[cur.id]&&BE.hash[cur.id]!==recHash(cur))continue;if(cur&&JSON.stringify(serRec(cur))===JSON.stringify(x))continue;await beUraiBerkas(x,false);if(cur){for(const k of Object.keys(cur))delete cur[k];Object.assign(cur,x)}else DB.recs.push(x);BE.hash[x.id]=recHash(cur||x);ubah=true}
   for(const [k,v] of Object.entries(j.meta||{})){const h=JSON.stringify(v);if(BE.mhash[k]===h)continue;if(k==="set")DB.set={...DEF_SET,...v};else DB[k]=v;BE.mhash[k]=JSON.stringify(DB[k]);ubah=true}
   BE.since=j.waktu;simpanSesi();if(ubah){saveLokal();if(S.user){const me=userBy(S.user.email);if(me)S.user=me;if(!sibukKetik())go()}}beStatus("Tersinkron "+jamNow())}
  catch(e){if(!/Sesi habis/.test(e.message))beStatus("Gagal mengambil data: "+e.message)}}
@@ -15950,7 +15960,7 @@ document.addEventListener("submit",e=>{
  const hot=window.claude?.hot;const boot=d=>{if(d&&d.u){S.user=userBy(d.u)||null;S.tab=d.tab||"beranda";S.tabs=d.tabs||[{id:"dash"}];S.at=d.at||"dash";S.id=d.id||null;S.draft=d.draft||null}if(!S.user&&BE.sid&&SRV()){try{const x=JSON.parse(localStorage.getItem(KEY+"-sesi")||"null");if(x&&x.email&&userBy(x.email))S.user=userBy(x.email)}catch(_){}}go();if(S.user&&BE.sid)beMulaiSinkron();if(S.user)setTimeout(qrHash,60)};
  hot?.snapshot?.(()=>({u:S.user?.email,tab:S.tab,tabs:S.tabs,at:S.at,id:S.id,draft:S.draft?{...S.draft,fotoDepan:null,formTtd:null,extra:[],dagangan:S.draft.dagangan==="sample"?"sample":null}:null}));
  hot?.ready?hot.ready(boot):boot(hot?.data);
- window.__MMT={DB:()=>DB,S,act,makePDF,rec,kualitas,mount,cetakPDF,svgCetak,pdfFonts,labelPDF,beMasuk,BE,beKirim,beTarik};
+ window.__MMT={DB:()=>DB,save:()=>save(),S,act,makePDF,rec,kualitas,mount,cetakPDF,svgCetak,pdfFonts,labelPDF,beMasuk,BE,beKirim,beTarik};
 })();
 }
 </script>
