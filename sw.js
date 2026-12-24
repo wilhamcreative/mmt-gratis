@@ -1,5 +1,5 @@
-/* MMT Gratis - service worker (versi e692650880) : aplikasi tetap terbuka tanpa sinyal */
-const CACHE='mmt-gratis-e692650880',FILES=['./','./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png'];
+/* MMT Gratis - service worker (versi ac4eeffd3d) : aplikasi tetap terbuka tanpa sinyal */
+const CACHE='mmt-gratis-ac4eeffd3d',FILES=['./','./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)));self.skipWaiting()});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==CACHE).map(x=>caches.delete(x)))));self.clients.claim()});
 self.addEventListener('fetch',e=>{const u=new URL(e.request.url);if(e.request.method!=='GET'||u.origin!==location.origin)return; /* server Apps Script & CDN tidak di-cache */
