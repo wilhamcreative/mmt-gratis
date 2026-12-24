@@ -15334,13 +15334,19 @@ function olahOCR(raw,mesin){const out={};const st=(v,ok)=>({v,st:v===""||v==null
  const sd=String(raw.sedia||"").split(/[\n,;]+/).map(x=>x.replace(/^[\s\-•.*]+|[\s.]+$/g,"")).filter(x=>x.length>1).map(tCase);out.sedia={v:sd.join(", "),st:sd.length?"cek":"kosong"};
  return out}
 /* teks OCR Google Drive → isian form (mengikuti urutan form kertas yayasan) */
-function parseFormTeks(teks){const L=String(teks||"").replace(/\r/g,"").split("\n").map(x=>x.trim()).filter(Boolean),o={jb:[]};
- const lab=[["nama",/^nama\s*lapak/i],["alamat",/^alamat/i],["kel",/^kelurahan/i],["kec",/^kecamatan/i],["pemilik",/^pemilik/i],["telp",/^no\.?\s*h\s*p|^no\.?\s*hp|^hp/i],["ukuran",/^ukuran/i],["jb",/^jadwal/i],["materi",/^materi/i]];
- for(let i=0;i<L.length;i++){const ln=L[i];const f=lab.find(([,re])=>re.test(ln));if(!f)continue;let v=ln.includes(":")?ln.slice(ln.indexOf(":")+1).trim():ln.replace(f[1],"").trim();
-  if(f[0]==="materi"){const it=[];if(v)it.push(v);for(let j=i+1;j<L.length&&!/^(petugas|calon|ttd)/i.test(L[j])&&!lab.some(([,re])=>re.test(L[j]));j++)it.push(L[j]);o.sedia=it.join("\n");continue}
-  if(!v&&L[i+1]&&!lab.some(([,re])=>re.test(L[i+1])))v=L[i+1];
-  if(f[0]==="ukuran"){const mp=v.match(/p\s*=?\s*([0-9oOlI]+)/i),ml=v.match(/l\s*=?\s*([0-9oOlI]+)/i);o.p=mp?mp[1]:"";o.l=ml?ml[1]:"";continue}
-  if(f[0]==="jb")continue;o[f[0]]=v}
+function parseFormTeks(teks){const o={jb:[]};const T=String(teks||"").replace(/\r/g,"");
+ /* label dicari di mana saja (OCR sering menggabung 2 label dalam 1 baris), isi = teks di antara label */
+ const LB=[["tgl","tanggal\\s*survey"],["nama","nama\\s*lapak"],["alamat","alamat"],["kel","kelurahan"],["kec","kecamatan"],["pemilik","pemilik"],["telp","no\\.?\\s*h\\s*p\\b|nohp"],["ukuran","ukuran\\s*banner|ukuran"],["jb","jadwal\\s*buka|jadwal"],["materi","materi\\s*banner|materi"],["stop","petugas|calon\\s*penerima|form\\s*hasil"]];
+ const re=new RegExp(LB.map(([k,p])=>`(${p})`).join("|"),"gi");const hit=[];let m;while((m=re.exec(T))){const gi=m.slice(1).findIndex(x=>x!==undefined);hit.push({k:LB[gi][0],a:m.index,b:m.index+m[0].length})}
+ const huruf=s=>(s.match(/[A-Za-z0-9]/g)||[]).length;
+ for(let i=0;i<hit.length;i++){const h=hit[i];if(h.k==="stop"||h.k==="tgl")continue;if(o[h.k]!==undefined&&h.k!=="jb")continue;
+  const seg=T.slice(h.b,i+1<hit.length?hit[i+1].a:T.length).replace(/^\s*[:;.\-—|]+/,"");
+  const L=seg.split("\n").map(x=>x.replace(/^[\s:;|\/\\—\-_.,]+|[\s|\/\\—\-_]+$/g,"")).filter(x=>huruf(x)>=2);
+  if(h.k==="materi"){o.sedia=L.join("\n");continue}
+  if(h.k==="ukuran"){const z=L.join(" ");const mp=z.match(/p\s*[=:\-]?\s*([0-9oOlI]{2,4})/i),ml=z.match(/l\s*[=:\-]?\s*([0-9oOlI]{2,4})/i);o.p=mp?mp[1]:"";o.l=ml?ml[1]:"";continue}
+  if(h.k==="jb")continue;
+  if(h.k==="telp"){o.telp=(L.find(x=>(x.match(/[0-9oOlI]/g)||[]).length>=8)||L[0]||"");continue}
+  o[h.k]=h.k==="nama"?L.slice(0,2).join(" "):(L[0]||"")}
  return o}
 async function bacaForm(img,mesin){
  if(SRV()&&BE.sid){try{const im=await loadImg(img.src||img);const c=geCanvas(im,1600);const j=await api("ocr",{data:c.toDataURL("image/jpeg",0.85),mesin});return j.raw||parseFormTeks(j.teks)}catch(e){toast("Form tidak bisa dibaca: "+e.message);return null}}
@@ -15355,7 +15361,7 @@ async function bacaFormUI(){const d=S.draft;if(!d?.formTtd)return toast("Foto fo
  const rawOf=k=>k==="lw"?raw.p:k==="lh"?raw.l:k==="jb"?(raw.jb||[]).join(", "):raw[k];
  modal(`<h2>📄 Hasil bacaan form</h2><p class="hint" style="margin:0">Periksa dan betulkan bila perlu. <b>Cek</b> = tulisan tangan kurang yakin. Kelurahan & kecamatan sudah dicocokkan dengan daftar wilayah, No HP & ukuran dirapikan.${DB.set.ocrMesin==="drive"?" Mesin: OCR Google Drive.":" Mesin: Gemini."} ${SRV()?"":"<i>Prototipe: hasil bacaan berupa contoh.</i>"}</p>
   <div class="ocrt">${OCR_LABEL.map(([k,l])=>{const h=H[k];return `<div class="ocrr"><div><b>${l}</b> ${chipO(h.st)}<br><span class="hint">terbaca: "${esc(rawOf(k)||"—").replace(/\n/g," · ")}"${h.snap?" → dicocokkan":""}${h.note?`<br>${esc(h.note)}`:""}</span></div>${val(k,h)}</div>`}).join("")}</div>
-  <label class="chk"><input type="checkbox" id="otimpa"> Timpa isian yang sudah terisi</label>
+  ${m!=="gemini"&&OCR_LABEL.filter(([k])=>H[k].st!=="ok").length>=4?`<p class="lock" style="margin:0"><b>Tulisan tangan sulit dibaca OCR Google Drive.</b> Banyak isian kosong atau perlu dicek. Admin bisa mengganti mesin baca ke <b>Gemini</b> di Pengaturan, hasilnya jauh lebih akurat untuk tulisan tangan.</p>`:""}<label class="chk"><input type="checkbox" id="otimpa"> Timpa isian yang sudah terisi</label>
   <div class="row"><button type="button" class="btn k" data-act="ocr-yes">Masukkan ke form</button><button type="button" class="btn o" data-act="close">Batal</button></div>`);fillDL("o_kec")}
 function ocrMasuk(){const d=S.draft,tim=$("otimpa").checked,H=S.ocr.H;const F={nama:"nama",alamat:"alamat",kel:"kel",kec:"kec",pemilik:"pemilik",telp:"telp",lw:"lw",lh:"lh",sedia:"sediaTxt"};let n=0;const marks=[];
  for(const [k,id] of Object.entries(F)){const v=($("o_"+k)?.value||"").trim(),el=$(id);if(!v||!el)continue;if(el.value.trim()&&!tim)continue;el.value=v;n++;marks.push([id,H[k].st])}
