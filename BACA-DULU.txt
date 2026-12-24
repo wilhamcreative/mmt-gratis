@@ -1,6 +1,6 @@
 Paket rilis aplikasi MMT Gratis (GitHub Pages)
 ==============================================
-Isi folder ini diunggah apa adanya ke repositori GitHub (mis. darulhisan/mmt-gratis), lalu
+Isi folder ini diunggah apa adanya ke repositori GitHub (wilhamcreative/mmt-gratis; domain tashoruf.yiadarulhisan.com lewat file CNAME), lalu
 Settings > Pages > Deploy from a branch > main / (root).
 
 Sebelum diunggah, buka index.html dengan editor teks, cari:
