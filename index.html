@@ -14635,7 +14635,7 @@ const simpanSesi=()=>{try{localStorage.setItem(KEY+"-sesi",JSON.stringify({sid:B
 function beStatus(s){BE.status=s;const el=$("bestat");if(el)el.textContent=s}
 /* galat di HP petugas dicatat ke Sheet "Log" agar admin tahu (dibatasi 20 per sesi) */
 /* ===== catatan pemakaian: layar, tombol, lama pengisian, isian yang kurang, error. TIDAK mencatat isi ketikan, nama/nomor pedagang, atau foto ===== */
-const APP_VER="20261224-0915";const JKEY=()=>KEY+"-jejak",JJ={buf:[],sesi:Math.random().toString(36).slice(2,10),layar:"",layarAt:Date.now(),kirim:0};
+const APP_VER="20261224-0926";const JKEY=()=>KEY+"-jejak",JJ={buf:[],sesi:Math.random().toString(36).slice(2,10),layar:"",layarAt:Date.now(),kirim:0};
 try{JJ.buf=JSON.parse(localStorage.getItem(KEY+"-jejak")||"[]");if(!Array.isArray(JJ.buf))JJ.buf=[]}catch(_){JJ.buf=[]}
 const jSimpan=()=>{clearTimeout(jSimpan.h);jSimpan.h=setTimeout(()=>{try{localStorage.setItem(JKEY(),JSON.stringify(JJ.buf))}catch(_){}},400)};
 function jejak(e,v){try{if(!S.user)return;JJ.buf.push({t:new Date().toISOString(),e,u:S.user.email,r:isAdmin()?"admin":"petugas",s:JJ.layar,v:v==null?null:v,k:JJ.sesi});if(JJ.buf.length>2000)JJ.buf.splice(0,JJ.buf.length-2000);jSimpan()}catch(_){}}
@@ -14684,7 +14684,7 @@ async function beKirim(){if(!BE.sid||!SRV())return;await SIAP;if(BE.busy){BE.tun
 function saveLokal(){const s=BE.sid;BE.sid=null;save();BE.sid=s}
 const jamNow=()=>new Intl.DateTimeFormat("id-ID",{timeZone:TZ,hour:"2-digit",minute:"2-digit"}).format(new Date());
 const sibukKetik=()=>!!$("modal").innerHTML||S.tab==="baru"||/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName||"");
-async function beTarik(semua){if(!BE.sid||!SRV()||isOff())return;await SIAP;try{const j=await api("tarik",{since:semua?"":BE.since});let ubah=false;
+async function beTarik(semua,pre){if(!BE.sid||!SRV()||(isOff()&&!pre))return;await SIAP;try{const j=pre||await api("tarik",{since:semua?"":BE.since});let ubah=false;
   for(const x of j.recs){delete x._ver;normRec(x);if(x.noPengajuan&&x.noPengajuan!==x.id){const i=DB.recs.findIndex(r=>r.id===x.noPengajuan);if(i>=0){DB.recs.splice(i,1);delete BE.hash[x.noPengajuan];ubah=true}} /* nomor pengajuan sudah diganti nomor MMT di HP lain */const cur=rec(x.id);if(cur&&BE.hash[cur.id]&&BE.hash[cur.id]!==recHash(cur))continue;if(cur&&JSON.stringify(serRec(cur))===JSON.stringify(x))continue;await beUraiBerkas(x,false);if(cur){for(const k of Object.keys(cur))delete cur[k];Object.assign(cur,x)}else DB.recs.push(x);BE.hash[x.id]=recHash(cur||x);ubah=true}
   for(const [k,v] of Object.entries(j.meta||{})){const h=JSON.stringify(v);if(BE.mhash[k]===h)continue;if(k==="set")DB.set={...DEF_SET,...v};else DB[k]=v;BE.mhash[k]=JSON.stringify(DB[k]);ubah=true}
   if(j.meta?.hapus&&terapkanHapus())ubah=true;BE.since=j.waktu;simpanSesi();if(ubah){saveLokal();if(S.user){const me=userBy(S.user.email);if(me)S.user=me;if(!sibukKetik())go()}}beStatus("Tersinkron "+jamNow())}
@@ -14693,15 +14693,15 @@ function beMulaiSinkron(){clearInterval(BE.tarikT);BE.tarikT=setInterval(()=>{if
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&BE.sid)beTarik(false)});
 addEventListener("online",()=>{if(BE.sid){beKirim();beTarik(false)}});
 function belumTerkirim(){if(!SRV())return [];return DB.recs.filter(r=>BE.hash[r.id]!==recHash(r))}
-async function beMasuk(idToken){try{beStatus("Memeriksa akun…");const j=await proses("Memeriksa akun…",()=>api("masuk",{idToken}));BE.sid=j.sid;
-  const lama=JSON.parse(localStorage.getItem(KEY+"-sesi")||"null");if(!lama||lama.email!==j.user.email){
+async function beMasuk(idToken){try{beStatus("Memeriksa akun…");const lama=JSON.parse(localStorage.getItem(KEY+"-sesi")||"null");const j=await proses("Memeriksa akun…",()=>api("masuk",{idToken,email:lama?.email||"",since:lama?.email&&BE.since?BE.since:""}));BE.sid=j.sid;
+  if(!lama||lama.email!==j.user.email){
    const un=lama?.email?belumTerkirim():[],ob=(DB.outbox||[]).filter(x=>x.by===lama?.email);
    if(un.length||ob.length){await IDB.set("titipan:"+lama.email,JSON.stringify({recs:un.map(r=>JSON.parse(JSON.stringify(r))),outbox:ob,at:new Date().toISOString()}));toast(`${un.length+ob.length} data milik ${lama.email} yang belum terkirim disimpan aman di HP ini dan akan dikirim saat akun itu masuk lagi.`)} /* jangan hapus data akun lain yang belum terkirim */
    DB=dbKosong();BE.hash={};BE.mhash={};BE.since=""}
-  await beTarik(true);if(!DB.users.some(u=>u.email===j.user.email))DB.users.push({...j.user,hp:j.user.hp||""});
+  await beTarik(true,j.tarik);if(!DB.users.some(u=>u.email===j.user.email))DB.users.push({...j.user,hp:j.user.hp||""});
   {const tt=await IDB.get("titipan:"+j.user.email);if(tt){try{const o=JSON.parse(tt);for(const r of o.recs||[]){normRec(r);const i=DB.recs.findIndex(x=>x.id===r.id);if(i>=0)DB.recs[i]=r;else DB.recs.push(r);delete BE.hash[r.id]}DB.outbox=[...(DB.outbox||[]),...(o.outbox||[])];await IDB.del("titipan:"+j.user.email);toast(`${(o.recs||[]).length+(o.outbox||[]).length} data Anda yang tertunda di HP ini dipulihkan dan sedang dikirim.`)}catch(e){catatGalat("Pulihkan titipan: "+e.message)}}}saveLokal();simpanSesi();act("login",j.user.email);beMulaiSinkron()}
  catch(e){beStatus("");modal(`<h2>Tidak bisa masuk</h2><p>${esc(e.message)}</p><button type="button" class="btn" data-act="close">Tutup</button>`)}}
-function gsiMulai(){const s=SRV(),el=$("gsi");if(!s||!el)return;const init=()=>{try{google.accounts.id.initialize({client_id:s.clientId,callback:r=>beMasuk(r.credential),auto_select:false});google.accounts.id.renderButton(el,{theme:"filled_blue",size:"large",shape:"pill",text:"signin_with",locale:"id",width:280})}catch(e){el.innerHTML=`<p class="err">Tombol Google tidak bisa dimuat: ${esc(e.message)}</p>`}};
+function gsiMulai(){const s=SRV(),el=$("gsi");if(!s||!el)return;if(!gsiMulai.hangat){gsiMulai.hangat=1;api("ping").catch(()=>{})} /* bangunkan server selagi pengguna memilih akun */const init=()=>{try{google.accounts.id.initialize({client_id:s.clientId,callback:r=>beMasuk(r.credential),auto_select:false});google.accounts.id.renderButton(el,{theme:"filled_blue",size:"large",shape:"pill",text:"signin_with",locale:"id",width:280})}catch(e){el.innerHTML=`<p class="err">Tombol Google tidak bisa dimuat: ${esc(e.message)}</p>`}};
  if(window.google?.accounts?.id)return init();if(document.getElementById("gsijs"))return;const sc=document.createElement("script");sc.id="gsijs";sc.src="https://accounts.google.com/gsi/client";sc.async=true;sc.onload=init;sc.onerror=()=>{el.innerHTML=`<p class="err">Tidak bisa memuat tombol Google. Periksa sinyal internet.</p>`};document.head.appendChild(sc)}
 const userBy=e=>DB.users.find(u=>u.email===e);
 const nm=e=>userBy(e)?.nama||e||"—";
