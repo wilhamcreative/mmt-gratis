@@ -14020,14 +14020,21 @@ function rencanaSedia(G,fs,cols,lw,lh,s,CS,sz,mode,bebas){if(bebas===undefined){
  const colW=kolom.map(c=>Math.max(...c.map(x=>x.spacer?0:x.head?tw(x.t,fk,s):ind+Math.max(...x.L.map(l=>tw(l,fk,s*x.k))))));
  const W=Math.max(colW.reduce((a,b)=>a+b,0)+gapC*(kolom.length-1),judul?tw(judul,fk,s):0);
  const wrap=kolom.reduce((a,c)=>a+c.reduce((b,x)=>b+(x.L?x.L.length-1:0),0),0);return {fk,s,CS,kolom,judul,ind,gapC,colW,H,W,headH,e:0,wrap}}
+/* satu materi saja: "SEDIA :" sebaris dengan materinya (materi panjang turun di bawah materi, bukan di bawah judul) */
+function rencanaSebaris(G,fs,lw,lh,capS,CS,sz){const fk=fs||"archivo",t=G[0].it[0],k=sz(t),gap=s=>s*0.45,plan=s=>{const jw=tw(SD_JUDUL,fk,s)+gap(s),mw=lw-jw;if(mw<=s)return null;const L=bungkusItem(t,fk,s*k,mw);if(!L)return null;
+  const headH=s*CS*SD_G,H=Math.max(headH,k*s*CS*(SD_G+SD_LS*(L.length-1))),W=jw+Math.max(...L.map(l=>tw(l,fk,s*k)));return H<=lh&&W<=lw?{inline:true,fk,s,CS,k,L,jw,headH,H,W,e:0,kolom:[[]],judul:SD_JUDUL,wrap:L.length-1}:null};
+ let ok=plan(capS);if(!ok){let lo=capS*0.04,hi=capS;for(let i=0;i<22;i++){const m=(lo+hi)/2,P=plan(m);if(P){ok=P;lo=m}else hi=m}}return ok}
 function pilihDaftar(G,fs,colsMax,lw,lh,capS,CS,sz){sz=sz||(()=>1);let best=null;const C=[];
+ let sebaris=null;if(G.length===1&&G[0].it.length===1){sebaris=rencanaSebaris(G,fs,lw,lh,capS,CS,sz);if(sebaris&&sebaris.L.length===1)return sebaris} /* materi muat satu baris: selalu sebaris dengan SEDIA */
  if(G.length===2){C.push([[1,1],2,1.04],["tumpuk",1,1]);if(colsMax>=3){C.push([[2,1],3,0.97],[[1,2],3,0.97])}if(colsMax>=3&&G[0].it.length+G[1].it.length>=8)C.push([[2,2],4,0.93])}else for(let c=1;c<=colsMax;c++)C.push(["satu",c,c===1?1:1-0.04*(c-1)]);
  for(const [mode,c,bias] of C){let lo=capS*0.04,hi=capS,ok=null;const top=rencanaSedia(G,fs,c,lw,lh,hi,CS,sz,mode);if(top&&top.H<=lh)ok=top;else{for(let i=0;i<22;i++){const m=(lo+hi)/2,P=rencanaSedia(G,fs,c,lw,lh,m,CS,sz,mode);if(P&&P.H<=lh){ok=P;lo=m}else hi=m}}
   if(!ok)continue;const sc=ok.s*bias*Math.max(0.88,1-0.02*ok.wrap);if(!best||sc>best.sc)best={...ok,sc}}
+ if(sebaris&&(!best||best.s<sebaris.s*1.15))return sebaris; /* materi panjang: pakai susunan yang hurufnya lebih besar */
  if(!best)return null;
  const n=Math.max(...best.kolom.map(c=>c.length)),extra=Math.min(lh-best.H,best.H*0.25);if(extra>0&&n>1){best.e=Math.min(extra/n,best.s*best.CS*0.6);best.H+=best.e*n}
  return best}
 function gambarDaftar(o,P,x,y){const s=P.s,C=P.CS;let top=y;
+ if(P.inline){const ss=s*P.k,by0=y+Math.max(P.headH,P.k*s*C*SD_G)*0.82;teks(o,P.judul,x,by0,s,YELLOW,NAVY,"start",0.16,P.fk);let by=by0;P.L.forEach((ln,k)=>{if(k)by+=ss*C*SD_LS;teks(o,ln,x+P.jw,by,ss,NAVY,WHITE,"start",0.13,P.fk)});return P.W}
  if(P.judul){teks(o,P.judul,x,top+P.headH*0.82,s,YELLOW,NAVY,"start",0.16,P.fk);top+=P.headH+P.e}
  let cx=x;P.kolom.forEach((it,c)=>{let yy=top;
   it.forEach((x2,j)=>{if(x2.spacer){yy+=x2.h+(j?0:P.e);return}if(x2.head){teks(o,x2.t,cx,yy+P.headH*0.82,s,YELLOW,NAVY,"start",0.16,P.fk);yy+=x2.h+P.e;return}
@@ -14635,7 +14642,7 @@ const simpanSesi=()=>{try{localStorage.setItem(KEY+"-sesi",JSON.stringify({sid:B
 function beStatus(s){BE.status=s;const el=$("bestat");if(el)el.textContent=s}
 /* galat di HP petugas dicatat ke Sheet "Log" agar admin tahu (dibatasi 20 per sesi) */
 /* ===== catatan pemakaian: layar, tombol, lama pengisian, isian yang kurang, error. TIDAK mencatat isi ketikan, nama/nomor pedagang, atau foto ===== */
-const APP_VER="20261224-0926";const JKEY=()=>KEY+"-jejak",JJ={buf:[],sesi:Math.random().toString(36).slice(2,10),layar:"",layarAt:Date.now(),kirim:0};
+const APP_VER="20261224-1115";const JKEY=()=>KEY+"-jejak",JJ={buf:[],sesi:Math.random().toString(36).slice(2,10),layar:"",layarAt:Date.now(),kirim:0};
 try{JJ.buf=JSON.parse(localStorage.getItem(KEY+"-jejak")||"[]");if(!Array.isArray(JJ.buf))JJ.buf=[]}catch(_){JJ.buf=[]}
 const jSimpan=()=>{clearTimeout(jSimpan.h);jSimpan.h=setTimeout(()=>{try{localStorage.setItem(JKEY(),JSON.stringify(JJ.buf))}catch(_){}},400)};
 function jejak(e,v){try{if(!S.user)return;JJ.buf.push({t:new Date().toISOString(),e,u:S.user.email,r:isAdmin()?"admin":"petugas",s:JJ.layar,v:v==null?null:v,k:JJ.sesi});if(JJ.buf.length>2000)JJ.buf.splice(0,JJ.buf.length-2000);jSimpan()}catch(_){}}
