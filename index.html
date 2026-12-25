@@ -14069,16 +14069,29 @@ function isi(o,fam,box,d){
   if(Bc)gambarBulat(o.bulat,Bc,x0+txw-Bc.rx-bh*0.02,y0+bh*0.5);
   if(img)fotoGrup(o,imgs,x1-iw,y0,iw,bh,y1);return null}
  const A=fam==="A",cx=(x0+x1)/2;
- const share=nIt?(A?0.44:0.5)*(nIt>=8?0.88:1):(wa||al?(A?0.55:0.62):(A?0.62:0.72));const zh=Math.min(bh*0.92,bh*share*sj);
- const P=planJudul(d,bw*(A?0.94:0.96),zh,true);const yE=drawPlan(o,P,cx,y0+bh*0.01);
- const ly=yE+bh*0.03,lowH=y1-ly;
- const pw=img?bw*Math.min(0.58,(nIt?0.42:0.44)+0.06*(nImg-1)):0,px=x1-pw;
+ /* tanpa Sedia + ada foto (banner melebar): judul di kolom kiri, di tengah tinggi banner; foto setinggi banner di kanan */
+ if(!nIt&&img&&!A){const pw=bw*Math.min(0.52,0.42+0.06*(nImg-1)),tcw=bw-pw-bw*0.03,lcx=x0+tcw/2,waH=wa?bh*0.2:0,alS=al?bh*0.07:0;
+  const P=planJudul(d,tcw*0.96,bh*(0.9-(wa?0.26:0)-(al?0.1:0))*sj,true),tot=P.h+(al?alS*1.45+bh*0.02:0)+(wa?waH+bh*0.03:0);
+  let y=drawPlan(o,P,lcx,y0+Math.max(bh*0.01,(bh-tot)/2));
+  if(al){y+=bh*0.02;const sz=fit(al,fs,tcw*0.96,alS);y+=sz;teks(o.alamat,al,lcx,y,sz,NAVY,null,"middle",0,fs);y+=sz*0.45}
+  if(wa)pilWA2(o.wa,wa,lcx,Math.min(y+bh*0.03,y1-waH),waH,tcw*0.92,"middle");
+  fotoGrup(o,imgs,x1-pw,y0+bh*0.03,pw,bh*0.97,y1);
+  if(d.bulat){const B=ukurBulat(d.bulat,bh*0.3);if(B)gambarBulat(o.bulat,B,x1-pw+B.rx*0.7,y0+B.ry+bh*0.03)}
+  return y1}
+ const fotoTengah=A&&!nIt&&img&&!wa&&!al; /* banner kotak tanpa Sedia: foto besar di tengah bawah judul */
+ const share=fotoTengah?0.5:nIt?(A?0.44:0.5)*(nIt>=8?0.88:1):(wa||al?(A?0.55:0.62):img?(A?0.62:0.72):(A?0.74:0.84));const zh=Math.min(bh*0.92,bh*share*sj);
+ const P=planJudul(d,bw*(A?0.94:0.96),zh,true);
+ const lowH0=y1-(y0+bh*0.01+P.h+bh*0.03);
+ const pw=fotoTengah?bw*0.84:img?bw*Math.min(0.58,(nIt?0.42:0.44)+0.06*(nImg-1)):0,px=fotoTengah?x0+bw*0.08:x1-pw;
  const lx0=x0+(img?bw*0.02:0),lw=bw-pw-(img?bw*0.04:0),lcx=lx0+lw/2;
- let waH=wa?Math.min(bh*(A?0.12:0.16),lowH*(nIt?0.32:0.7)):0;const alS=al?Math.min(bh*0.055,lowH*0.15):0;
- let bawah=yE,R=null;
- if(nIt){const lh=lowH-(wa?waH+bh*0.03:0)-(al?alS*1.5:0);R=pilihDaftar(G,fs,A&&!img?3:2,lw*0.98,lh,P.main*0.5*ss,CS,SZ);
-  if(R){const lx=img?lx0+Math.max(0,(lw-R.W)/2)*0.5:lcx-R.W/2;gambarDaftar(o.sedia,R,lx,ly);bawah=ly+R.H+bh*0.015}}
- else bawah=ly;
+ let waH=wa?Math.min(bh*(A?0.12:0.16),lowH0*(nIt?0.32:0.7)):0;const alS=al?Math.min(bh*0.055,lowH0*0.15):0;
+ let R=null;if(nIt){const lh=lowH0-(wa?waH+bh*0.03:0)-(al?alS*1.5:0);R=pilihDaftar(G,fs,A&&!img?3:2,lw*0.98,lh,P.main*0.5*ss,CS,SZ)}
+ /* seluruh isi (judul, Sedia, alamat, nomor) ditaruh di tengah tinggi banner agar tidak ada ruang kosong di bawah, termasuk saat Sedia kosong */
+ const tot=P.h+bh*0.03+(R?R.H+bh*0.015:0)+(al?alS*1.45:0)+(wa?waH+bh*0.02:0),off=fotoTengah?0:Math.max(0,(bh*0.98-tot)/2)*(img?0.4:1); /* ada foto: geser secukupnya agar foto tetap besar */
+ const yE=drawPlan(o,P,cx,y0+bh*0.01+off);
+ const ly=yE+bh*0.03,lowH=y1-ly;
+ let bawah=ly;
+ if(R){const lx=img?lx0+Math.max(0,(lw-R.W)/2)*0.5:lcx-R.W/2;gambarDaftar(o.sedia,R,lx,ly);bawah=ly+R.H+bh*0.015}
  if(al){const ka=!!img&&nIt,sz=fit(al,fs,lw*0.98,alS);bawah+=sz;teks(o.alamat,al,lcx,bawah,sz,NAVY,null,"middle",0,fs);bawah+=sz*0.45}
  let pil=null;if(wa){const wy=Math.min(bawah+bh*0.02,y1-waH);const r=pilWA2(o.wa,wa,lcx,wy,waH,lw*0.92,"middle");pil={x2:r.x+r.w,cy:wy+r.h/2,h:r.h};bawah=Math.max(bawah,wy+r.h)}
  let kananIsi=lcx;if(R)kananIsi=Math.max(kananIsi,(img?lx0+Math.max(0,(lw-R.W)/2)*0.5:lcx-R.W/2)+R.W);
@@ -14642,7 +14655,7 @@ const simpanSesi=()=>{try{localStorage.setItem(KEY+"-sesi",JSON.stringify({sid:B
 function beStatus(s){BE.status=s;const el=$("bestat");if(el)el.textContent=s}
 /* galat di HP petugas dicatat ke Sheet "Log" agar admin tahu (dibatasi 20 per sesi) */
 /* ===== catatan pemakaian: layar, tombol, lama pengisian, isian yang kurang, error. TIDAK mencatat isi ketikan, nama/nomor pedagang, atau foto ===== */
-const APP_VER="20261224-1115";const JKEY=()=>KEY+"-jejak",JJ={buf:[],sesi:Math.random().toString(36).slice(2,10),layar:"",layarAt:Date.now(),kirim:0};
+const APP_VER="20261225-0117";const JKEY=()=>KEY+"-jejak",JJ={buf:[],sesi:Math.random().toString(36).slice(2,10),layar:"",layarAt:Date.now(),kirim:0};
 try{JJ.buf=JSON.parse(localStorage.getItem(KEY+"-jejak")||"[]");if(!Array.isArray(JJ.buf))JJ.buf=[]}catch(_){JJ.buf=[]}
 const jSimpan=()=>{clearTimeout(jSimpan.h);jSimpan.h=setTimeout(()=>{try{localStorage.setItem(JKEY(),JSON.stringify(JJ.buf))}catch(_){}},400)};
 function jejak(e,v){try{if(!S.user)return;JJ.buf.push({t:new Date().toISOString(),e,u:S.user.email,r:isAdmin()?"admin":"petugas",s:JJ.layar,v:v==null?null:v,k:JJ.sesi});if(JJ.buf.length>2000)JJ.buf.splice(0,JJ.buf.length-2000);jSimpan()}catch(_){}}
@@ -14822,7 +14835,7 @@ function vForm(){
   <div class="sugrow" style="margin-top:-6px" aria-label="Isi cepat lingkaran">${["PROMO","BARU","DISKON","BUKA 24 JAM","Harga mulai|Rp ","Hanya|Rp "].map(x=>`<button type="button" data-act="bulatcepat" data-v="${esc(x)}">${esc(x.replace("|"," "))}${x.endsWith(" ")?"…":""}</button>`).join("")}<button type="button" data-act="bulatcepat" data-v="">Kosongkan</button></div>
   <span class="hint" style="margin-top:-6px">Terisi otomatis dari nama lapak; boleh diganti. <button type="button" class="back" style="font-size:14px;display:inline;padding:0" id="hauto" data-act="hauto"${d.hManual?"":" hidden"}>Kembalikan otomatis</button></span>
   <div class="f" style="display:grid;gap:4px;font-weight:600;font-size:14px">Jenis usaha <small>Ketuk untuk mengisi Sedia otomatis, lalu hapus atau tambah seperlunya</small><div class="tplrow" role="group" aria-label="Template Sedia">${(DB.set.tplSedia||[]).map(([j],i)=>`<button type="button" data-act="tplsedia" data-v="${i}" aria-pressed="${d.jenisTpl===j}">${esc(j)}</button>`).join("")}</div></div>
-  <label class="f">Sedia (dagangan) * <small>Pisahkan dengan koma</small><textarea id="sediaTxt" placeholder="Tahu isi, Bakwan, Tempe mendoan">${esc(d.sediaTxt||d.sedia.join(", "))}</textarea></label><div id="sesug" class="sugrow" aria-label="Sedia yang sering dipakai"></div><div id="sesz" class="szlist" aria-label="Ukuran tulisan per item Sedia"></div>
+  <label class="f">Sedia (dagangan) <small>Boleh kosong · pisahkan dengan koma</small><textarea id="sediaTxt" placeholder="Tahu isi, Bakwan, Tempe mendoan">${esc(d.sediaTxt||d.sedia.join(", "))}</textarea></label><div id="sesug" class="sugrow" aria-label="Sedia yang sering dipakai"></div><div id="sesz" class="szlist" aria-label="Ukuran tulisan per item Sedia"></div>
   <div class="f" style="display:grid;gap:6px;font-weight:600;font-size:14px">Cetak nomor HP di MMT?
    <label class="chk" style="font-weight:400"><input type="radio" name="cw" value="1"${d.cetakWa&&!d.tanpaHp?" checked":""}${d.tanpaHp?" disabled":""}> Ya, tampil "TERIMA PESANAN"</label>
    <label class="chk" style="font-weight:400"><input type="radio" name="cw" value="0"${d.cetakWa&&!d.tanpaHp?"":" checked"}> Tidak, hanya untuk kontak</label></div>
@@ -14872,7 +14885,7 @@ const num=v=>parseFloat(String(v).replace(",","."));
 function sizeErr(lw,lh){if(!(lw>0&&lh>0))return "Isi lebar dan tinggi (cm).";if(Math.max(lw,lh)>300||Math.min(lw,lh)>150)return "Ukuran melebihi batas: sisi panjang maks 300 cm, sisi pendek maks 150 cm.";return ""}
 function drawPrev(){
  const d=S.draft;const lw=num(d.lw),lh=num(d.lh);const host=$("prev");
- if(!d.nama.trim()||!d.sedia.length||sizeErr(lw,lh)){host.innerHTML=`<p class="hint">${esc(!d.nama.trim()?"Isi nama lapak.":!d.sedia.length?"Isi minimal satu dagangan.":sizeErr(lw,lh))}</p>`;$("pmeta").innerHTML="";return null}
+ if(!d.nama.trim()||sizeErr(lw,lh)){host.innerHTML=`<p class="hint">${esc(!d.nama.trim()?"Isi nama lapak.":sizeErr(lw,lh))}</p>`;$("pmeta").innerHTML="";return null}
  const r=mount(host,{...d,lw,lh,periode:periodeNow()},true);PSVG=r.svg;bindPed();renderPed();
  const q=kualitas({...d,lw,lh},r);$("pmeta").innerHTML=`<span class="badge">Template ${r.fam}</span><span class="badge k">${fmt(lw)} × ${fmt(lh)} cm</span>${q?`<span class="ql ${q.c}">Foto ${esc(q.lbl)}</span>`:""}`;return r;
 }
@@ -14914,7 +14927,7 @@ function submitForm(){
  if(!S.syncing)readForm();const d=S.draft,er=[];const ferr=x=>{const e=$("ferr");if(e)e.textContent=x};
  for(const [k,t] of [["pemilik","nama pemilik"],["nama","nama lapak"],["alamat","alamat"],["kel","kelurahan"],["kec","kecamatan"],...(d.tanpaHp?[]:[["telp","no HP (atau centang \"tidak punya WA / tidak berkenan\")"]])])if(!String(d[k]).trim())er.push(t);
  if(DB.set.wajibGps&&d.lat==null&&!/^https?:\/\/\S*(maps|goo\.gl)/i.test(d.mapsLink.trim()))er.push("lokasi (GPS atau link Maps)");
- if(!d.kategori)er.push("jenis pengajuan");if(!d.jadwalBuka.length)er.push("jadwal buka");if(!d.fotoDepan)er.push("foto tampak depan");if(DB.set.wajibTtd&&!d.formTtd)er.push("foto form pengajuan bertanda tangan");if(!d.sedia.length)er.push("Sedia");
+ if(!d.kategori)er.push("jenis pengajuan");if(!d.jadwalBuka.length)er.push("jadwal buka");if(!d.fotoDepan)er.push("foto tampak depan");if(DB.set.wajibTtd&&!d.formTtd)er.push("foto form pengajuan bertanda tangan");
  const se=sizeErr(num(d.lw),num(d.lh));if(se)er.push("ukuran");if(!d.setuju)er.push("centang persetujuan pedagang");
  if(er.length){jejak("survey-kurang",{isian:er.map(x=>String(x).replace(/\s*\(.*$/,"").slice(0,40))});return ferr("Belum lengkap: "+er.join(", ")+".")}
  {const dup=cariDup(d,d.id);if(dup.length&&!d.dupOk){modal(`<h2>Kemungkinan lapak ganda</h2><p>Data dengan nomor HP atau nama lapak yang sama sudah ada:</p><ul style="margin:0;padding-left:18px">${dup.map(r=>`<li><b>${esc(r.id)}</b> · ${esc(r.nama)} · ${esc(r.kel)} · ${esc(ST[r.status][0])}</li>`).join("")}</ul><p class="hint" style="margin:0">Kalau ini memang perbaikan atau penggantian MMT lama, pilih jenis <b>Maintenance</b>. Admin akan melihat tanda "ganda" untuk diperiksa.</p><div class="row"><button type="button" class="btn k" data-act="dupok">Tetap kirim</button><button type="button" class="btn o" data-act="close">Periksa lagi</button></div>`);return}}
