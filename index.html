@@ -14655,7 +14655,7 @@ const simpanSesi=()=>{try{localStorage.setItem(KEY+"-sesi",JSON.stringify({sid:B
 function beStatus(s){BE.status=s;const el=$("bestat");if(el)el.textContent=s}
 /* galat di HP petugas dicatat ke Sheet "Log" agar admin tahu (dibatasi 20 per sesi) */
 /* ===== catatan pemakaian: layar, tombol, lama pengisian, isian yang kurang, error. TIDAK mencatat isi ketikan, nama/nomor pedagang, atau foto ===== */
-const APP_VER="20261225-0123";const JKEY=()=>KEY+"-jejak",JJ={buf:[],sesi:Math.random().toString(36).slice(2,10),layar:"",layarAt:Date.now(),kirim:0};
+const APP_VER="20261225-0240";const JKEY=()=>KEY+"-jejak",JJ={buf:[],sesi:Math.random().toString(36).slice(2,10),layar:"",layarAt:Date.now(),kirim:0};
 try{JJ.buf=JSON.parse(localStorage.getItem(KEY+"-jejak")||"[]");if(!Array.isArray(JJ.buf))JJ.buf=[]}catch(_){JJ.buf=[]}
 const jSimpan=()=>{clearTimeout(jSimpan.h);jSimpan.h=setTimeout(()=>{try{localStorage.setItem(JKEY(),JSON.stringify(JJ.buf))}catch(_){}},400)};
 function jejak(e,v){try{if(!S.user)return;JJ.buf.push({t:new Date().toISOString(),e,u:S.user.email,r:isAdmin()?"admin":"petugas",s:JJ.layar,v:v==null?null:v,k:JJ.sesi});if(JJ.buf.length>2000)JJ.buf.splice(0,JJ.buf.length-2000);jSimpan()}catch(_){}}
@@ -14714,7 +14714,7 @@ document.addEventListener("visibilitychange",()=>{if(!document.hidden&&BE.sid)be
 addEventListener("online",()=>{if(BE.sid){beKirim();beTarik(false)}});
 function belumTerkirim(){if(!SRV())return [];return DB.recs.filter(r=>BE.hash[r.id]!==recHash(r))}
 async function beMasuk(idToken){try{beStatus("Memeriksa akun…");const lama=JSON.parse(localStorage.getItem(KEY+"-sesi")||"null");const j=await proses("Memeriksa akun…",()=>api("masuk",{idToken,email:lama?.email||"",since:lama?.email&&BE.since?BE.since:""}));BE.sid=j.sid;BE.email=j.user.email; /* email ikut disimpan agar HP ingat akun saat aplikasi dibuka lagi */
-  if(!lama||lama.email!==j.user.email){
+  if(!lama||(lama.email&&lama.email!==j.user.email)){ /* sesi lama tanpa email (versi sebelumnya): data di HP tidak dikosongkan */
    const un=lama?.email?belumTerkirim():[],ob=(DB.outbox||[]).filter(x=>x.by===lama?.email);
    if(un.length||ob.length){await IDB.set("titipan:"+lama.email,JSON.stringify({recs:un.map(r=>JSON.parse(JSON.stringify(r))),outbox:ob,at:new Date().toISOString()}));toast(`${un.length+ob.length} data milik ${lama.email} yang belum terkirim disimpan aman di HP ini dan akan dikirim saat akun itu masuk lagi.`)} /* jangan hapus data akun lain yang belum terkirim */
    DB=dbKosong();BE.hash={};BE.mhash={};BE.since=""}
