@@ -14431,7 +14431,7 @@ function geMaskCepat(){const o=GE.o,k=Math.min(1,700/Math.max(o.width,o.height))
  for(let q=0;q<w*h;q++){p[q*4]=p[q*4+1]=p[q*4+2]=255;p[q*4+3]=keep[q]?255:0}x.putImageData(D,0,0);
  const m=GE.m.getContext("2d");m.globalCompositeOperation="copy";m.imageSmoothingEnabled=true;m.imageSmoothingQuality="high";m.filter="blur(1px)";m.drawImage(c,0,0,GE.m.width,GE.m.height);m.filter="none";m.globalCompositeOperation="source-over"}
 let BGAI=null;
-async function geAI(){if(!BGAI)BGAI=Promise.race([import("https://cdn.jsdelivr.net/npm/@imgly/background-removal@1.7.0/+esm"),new Promise((_,n)=>setTimeout(()=>n(new Error("waktu habis")),15000))]).catch(e=>{BGAI=null;throw e});const mod=await BGAI;const fn=mod.removeBackground||mod.default;
+async function geAI(){try{navigator.storage?.persist?.()}catch(_){} /* minta browser tidak menghapus model AI yang sudah diunduh */if(!BGAI)BGAI=Promise.race([import("https://cdn.jsdelivr.net/npm/@imgly/background-removal@1.7.0/+esm"),new Promise((_,n)=>setTimeout(()=>n(new Error("waktu habis")),15000))]).catch(e=>{BGAI=null;throw e});const mod=await BGAI;const fn=mod.removeBackground||mod.default;
  const blob=await new Promise(r=>GE.o.toBlob(r,"image/png"));let infer=false;const out=await fn(blob,{progress:(key,cur,tot)=>{if(/fetch/.test(key)&&tot){geMsg(`Mengunduh model AI (sekali saja)… ${Math.round(cur/tot*100)}%`);sibukPersen(3+cur/tot*57,"Mengunduh model AI (sekali saja)…")}else if(/compute|inference/.test(key)&&!infer){infer=true;sibukPerkiraan(60,94,3500,"AI memindai & memisahkan objek…")}}});
  const u=URL.createObjectURL(out);try{const im=await loadImg(u);const m=GE.m.getContext("2d");m.globalCompositeOperation="copy";m.drawImage(im,0,0,GE.m.width,GE.m.height);m.globalCompositeOperation="source-over"}finally{URL.revokeObjectURL(u)}}
 async function geAuto(){if(!GE.o)return;geMsg("Menghapus background…");let thumb=null;try{const k=Math.min(1,360/Math.max(GE.o.width,GE.o.height)),c=document.createElement("canvas");c.width=Math.round(GE.o.width*k);c.height=Math.round(GE.o.height*k);c.getContext("2d").drawImage(GE.o,0,0,c.width,c.height);thumb=c.toDataURL("image/jpeg",0.7)}catch(_){}
@@ -14655,7 +14655,7 @@ const simpanSesi=()=>{try{localStorage.setItem(KEY+"-sesi",JSON.stringify({sid:B
 function beStatus(s){BE.status=s;const el=$("bestat");if(el)el.textContent=s}
 /* galat di HP petugas dicatat ke Sheet "Log" agar admin tahu (dibatasi 20 per sesi) */
 /* ===== catatan pemakaian: layar, tombol, lama pengisian, isian yang kurang, error. TIDAK mencatat isi ketikan, nama/nomor pedagang, atau foto ===== */
-const APP_VER="20261225-0240";const JKEY=()=>KEY+"-jejak",JJ={buf:[],sesi:Math.random().toString(36).slice(2,10),layar:"",layarAt:Date.now(),kirim:0};
+const APP_VER="20261225-0305";const JKEY=()=>KEY+"-jejak",JJ={buf:[],sesi:Math.random().toString(36).slice(2,10),layar:"",layarAt:Date.now(),kirim:0};
 try{JJ.buf=JSON.parse(localStorage.getItem(KEY+"-jejak")||"[]");if(!Array.isArray(JJ.buf))JJ.buf=[]}catch(_){JJ.buf=[]}
 const jSimpan=()=>{clearTimeout(jSimpan.h);jSimpan.h=setTimeout(()=>{try{localStorage.setItem(JKEY(),JSON.stringify(JJ.buf))}catch(_){}},400)};
 function jejak(e,v){try{if(!S.user)return;JJ.buf.push({t:new Date().toISOString(),e,u:S.user.email,r:isAdmin()?"admin":"petugas",s:JJ.layar,v:v==null?null:v,k:JJ.sesi});if(JJ.buf.length>2000)JJ.buf.splice(0,JJ.buf.length-2000);jSimpan()}catch(_){}}
