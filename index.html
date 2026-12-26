@@ -15053,7 +15053,7 @@ const simpanSesi=()=>{try{localStorage.setItem(KEY+"-sesi",JSON.stringify({sid:B
 function beStatus(s){BE.status=s;const el=$("bestat");if(el)el.textContent=s}
 /* galat di HP petugas dicatat ke Sheet "Log" agar admin tahu (dibatasi 20 per sesi) */
 /* ===== catatan pemakaian: layar, tombol, lama pengisian, isian yang kurang, error. TIDAK mencatat isi ketikan, nama/nomor pedagang, atau foto ===== */
-const APP_VER="20261226-0658";const JKEY=()=>KEY+"-jejak",JJ={buf:[],sesi:Math.random().toString(36).slice(2,10),layar:"",layarAt:Date.now(),kirim:0};
+const APP_VER="20261226-0659";const JKEY=()=>KEY+"-jejak",JJ={buf:[],sesi:Math.random().toString(36).slice(2,10),layar:"",layarAt:Date.now(),kirim:0};
 try{JJ.buf=JSON.parse(localStorage.getItem(KEY+"-jejak")||"[]");if(!Array.isArray(JJ.buf))JJ.buf=[]}catch(_){JJ.buf=[]}
 const jSimpan=()=>{clearTimeout(jSimpan.h);jSimpan.h=setTimeout(()=>{try{localStorage.setItem(JKEY(),JSON.stringify(JJ.buf))}catch(_){}},400)};
 function jejak(e,v){try{if(!S.user)return;JJ.buf.push({t:new Date().toISOString(),e,u:S.user.email,r:isDev()?"developer":isAdmin()?"admin":"petugas",s:JJ.layar,v:v==null?null:v,k:JJ.sesi});if(JJ.buf.length>2000)JJ.buf.splice(0,JJ.buf.length-2000);jSimpan()}catch(_){}}
