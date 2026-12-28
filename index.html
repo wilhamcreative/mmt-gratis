@@ -14066,7 +14066,7 @@ function bagiKolom(h,c){const n=h.length;if(c<=1||n<=1)return [n];const pre=[0];
  const cuts=[];let i=n;for(let k=c;k>=1;k--){const j=Pt[k][i];cuts.unshift(i-j);i=j}return cuts.filter(x=>x>0)}
 /* mode: "kol" = 2 grup berdampingan, "tumpuk" = 2 grup bertumpuk 1 kolom, "satu" = 1 grup dibagi `cols` kolom dengan judul SEDIA */
 function rencanaSedia(G,fs,cols,lw,lh,s,CS,sz,mode,bebas){if(bebas===undefined){const P=rencanaSedia(G,fs,cols,lw,lh,s,CS,sz,mode,true);if(P&&P.W<=lw)return P}
- const fk=fs||"archivo",ind=s*0.95,gapC=s*1.1,cw=bebas?1e9:(lw-gapC*(cols-1))/cols,maxW=cw-ind;if(maxW<=0)return null;
+ const satu=G.reduce((n,g)=>n+g.it.length,0)===1,fk=fs||"archivo",ind=satu?0:s*0.95,gapC=s*1.1,cw=bebas?1e9:(lw-gapC*(cols-1))/cols,maxW=cw-ind;if(maxW<=0)return null;
  const headH=s*CS*SD_G;let bad=false;
  const mk=t=>{const k=sz(t),L=bungkusItem(t,fk,s*k,maxW);if(!L){bad=true;return null}return {t,k,L,h:k*s*CS*(SD_G+SD_LS*(L.length-1))}};
  const hd=t=>{if(tw(t,fk,s)>cw)bad=true;return {head:true,t,h:headH}};
@@ -14107,7 +14107,7 @@ function gambarDaftar(o,P,x,y){const s=P.s,C=P.CS;let top=y;
  if(P.judul){teks(o,P.judul,x,top+P.headH*0.82,s,YELLOW,NAVY,"start",0.16,P.fk);top+=P.headH+P.e}
  let cx=x;P.kolom.forEach((it,c)=>{let yy=top;
   it.forEach((x2,j)=>{if(x2.spacer){yy+=x2.h+(j?0:P.e);return}if(x2.head){teks(o,x2.t,cx,yy+P.headH*0.82,s,YELLOW,NAVY,"start",0.16,P.fk);yy+=x2.h+P.e;return}
-   const ss=s*x2.k;let by=yy+x2.k*s*C*SD_G*0.82;const rr=ss*C*0.27;o.push(`<circle cx="${fmt(cx+P.ind-ss*C*0.62)}" cy="${fmt(by-ss*C/2)}" r="${fmt(rr)}" style="fill:${NAVY};stroke:${WHITE};stroke-width:${fmt(rr*0.5)}"/>`);
+   const ss=s*x2.k;let by=yy+x2.k*s*C*SD_G*0.82;const rr=ss*C*0.27;if(P.ind>0)o.push(`<circle cx="${fmt(cx+P.ind-ss*C*0.62)}" cy="${fmt(by-ss*C/2)}" r="${fmt(rr)}" style="fill:${NAVY};stroke:${WHITE};stroke-width:${fmt(rr*0.5)}"/>`);
    x2.L.forEach((ln,k)=>{if(k)by+=ss*C*SD_LS;teks(o,ln,cx+P.ind,by,ss,NAVY,WHITE,"start",0.13,P.fk)});yy+=x2.h+P.e});cx+=P.colW[c]+P.gapC});return P.W}
 const SZ_STEP=[0.7,0.85,1,1.2,1.4];
 function itemSzFn(m){m=m||{};return t=>{const v=+m[String(t).toUpperCase().trim()];return v>0?Math.max(0.6,Math.min(1.6,v)):1}}
@@ -15080,7 +15080,7 @@ const simpanSesi=()=>{try{localStorage.setItem(KEY+"-sesi",JSON.stringify({sid:B
 function beStatus(s){BE.status=s;const el=$("bestat");if(el)el.textContent=s}
 /* galat di HP petugas dicatat ke Sheet "Log" agar admin tahu (dibatasi 20 per sesi) */
 /* ===== catatan pemakaian: layar, tombol, lama pengisian, isian yang kurang, error. TIDAK mencatat isi ketikan, nama/nomor pedagang, atau foto ===== */
-const APP_VER="20261228-0308";const JKEY=()=>KEY+"-jejak",JJ={buf:[],sesi:Math.random().toString(36).slice(2,10),layar:"",layarAt:Date.now(),kirim:0};
+const APP_VER="20261228-0321";const JKEY=()=>KEY+"-jejak",JJ={buf:[],sesi:Math.random().toString(36).slice(2,10),layar:"",layarAt:Date.now(),kirim:0};
 try{JJ.buf=JSON.parse(localStorage.getItem(KEY+"-jejak")||"[]");if(!Array.isArray(JJ.buf))JJ.buf=[]}catch(_){JJ.buf=[]}
 const jSimpan=()=>{clearTimeout(jSimpan.h);jSimpan.h=setTimeout(()=>{try{localStorage.setItem(JKEY(),JSON.stringify(JJ.buf))}catch(_){}},400)};
 function jejak(e,v){try{if(!S.user)return;JJ.buf.push({t:new Date().toISOString(),e,u:S.user.email,r:isDev()?"developer":isAdmin()?"admin":"petugas",s:JJ.layar,v:v==null?null:v,k:JJ.sesi});if(JJ.buf.length>2000)JJ.buf.splice(0,JJ.buf.length-2000);jSimpan()}catch(_){}}
