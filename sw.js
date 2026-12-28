@@ -1,5 +1,5 @@
-/* MMT Gratis - service worker (versi d892ba3db1) : aplikasi tetap terbuka tanpa sinyal */
-const CACHE='mmt-gratis-d892ba3db1',FILES=['./','./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png','./icon-maskable-512.png','./apple-touch-icon.png','./favicon.png'];
+/* MMT Gratis - service worker (versi 93c732421d) : aplikasi tetap terbuka tanpa sinyal */
+const CACHE='mmt-gratis-93c732421d',FILES=['./','./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png','./icon-maskable-512.png','./apple-touch-icon.png','./favicon.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)));self.skipWaiting()});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith('mmt-gratis-')&&x!==CACHE).map(x=>caches.delete(x)))));self.clients.claim()} /* cache model AI (mmt-ai-*) tidak ikut dihapus saat aplikasi diperbarui */);
 const AI='mmt-ai-1',AI_HOST=/(^|\.)staticimgly\.com$/; /* model hapus-background: diunduh sekali, dipakai terus walau aplikasi diperbarui */
