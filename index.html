@@ -52,7 +52,7 @@ tr.uji td.fx::after{content:"UJI COBA";display:inline-block;margin-left:6px;back
 .tw{overflow-x:auto;max-width:100%;min-width:0}.tw .tbl{min-width:100%}
 .todotop{margin-bottom:12px}.todotop .todo{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px}
 .lgk{position:sticky;top:56px;z-index:15;display:grid;grid-template-columns:repeat(4,1fr);gap:4px;background:var(--bg);padding:6px 0}.lgk button{display:grid;justify-items:center;gap:2px;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:6px 2px;font-size:12px;font-weight:700;color:var(--ink);min-height:48px;cursor:pointer}.lgk i{font-style:normal;width:22px;height:22px;border-radius:50%;background:var(--soft);color:var(--ink);display:grid;place-items:center;font-size:12px}.lgk .ok{border-color:#0f7a4a}.lgk button{color:var(--ink)!important}.lgk .ok i{background:#0f7a4a;color:#fff}@media(min-width:641px){.lgk{top:64px}}
-.fabqr{position:fixed;right:16px;bottom:calc(96px + env(safe-area-inset-bottom));width:64px;height:64px;border-radius:50%;border:0;background:var(--kun);color:#2a1a00;box-shadow:0 6px 18px #0004;display:grid;place-items:center;align-content:center;gap:0;z-index:30;cursor:pointer;font-weight:800}.fabqr small{font-size:12px;font-weight:800}.fabqr[hidden]{display:none}body.adm .fabqr{display:none}
+.fabqr{position:fixed;right:16px;bottom:calc(96px + env(safe-area-inset-bottom));width:64px;height:64px;border-radius:50%;border:0;background:var(--kun);color:#2a1a00;box-shadow:0 6px 18px #0004;display:grid;place-items:center;align-content:center;gap:0;z-index:30;cursor:pointer;font-weight:800}.fabqr small{font-size:12px;font-weight:800}.fabqr .fabn{position:absolute;top:-4px;right:-4px;min-width:22px;height:22px;padding:0 5px;border-radius:11px;background:#e5484d;color:#fff;font:800 12px/22px system-ui,sans-serif;font-style:normal;border:2px solid var(--card)}.fabqr[hidden]{display:none}body.adm .fabqr{display:none}
 .info.uji{position:relative}.ujix{position:absolute;top:4px;right:4px;width:40px;height:40px;border:0;background:transparent;font-size:18px;cursor:pointer;color:inherit;border-radius:50%}.info.uji:has(.ujix){padding-right:44px}
 @media(max-width:640px){.top{flex-wrap:nowrap;padding:8px 14px;gap:10px}.top small{display:none}.top b{font-size:16px}.logo{width:34px;height:34px}}
 .who .avb{width:40px;height:40px;border-radius:50%;background:#fff;color:#0C1A69;display:grid;place-items:center;font-weight:800;font-size:16px;border:2px solid var(--kun);padding:0;min-height:0}
@@ -15076,7 +15076,7 @@ const simpanSesi=()=>{try{localStorage.setItem(KEY+"-sesi",JSON.stringify({sid:B
 function beStatus(s){BE.status=s;const el=$("bestat");if(el)el.textContent=s}
 /* galat di HP petugas dicatat ke Sheet "Log" agar admin tahu (dibatasi 20 per sesi) */
 /* ===== catatan pemakaian: layar, tombol, lama pengisian, isian yang kurang, error. TIDAK mencatat isi ketikan, nama/nomor pedagang, atau foto ===== */
-const APP_VER="20261226-1245";const JKEY=()=>KEY+"-jejak",JJ={buf:[],sesi:Math.random().toString(36).slice(2,10),layar:"",layarAt:Date.now(),kirim:0};
+const APP_VER="20261228-0103";const JKEY=()=>KEY+"-jejak",JJ={buf:[],sesi:Math.random().toString(36).slice(2,10),layar:"",layarAt:Date.now(),kirim:0};
 try{JJ.buf=JSON.parse(localStorage.getItem(KEY+"-jejak")||"[]");if(!Array.isArray(JJ.buf))JJ.buf=[]}catch(_){JJ.buf=[]}
 const jSimpan=()=>{clearTimeout(jSimpan.h);jSimpan.h=setTimeout(()=>{try{localStorage.setItem(JKEY(),JSON.stringify(JJ.buf))}catch(_){}},400)};
 function jejak(e,v){try{if(!S.user)return;JJ.buf.push({t:new Date().toISOString(),e,u:S.user.email,r:isDev()?"developer":isAdmin()?"admin":"petugas",s:JJ.layar,v:v==null?null:v,k:JJ.sesi});if(JJ.buf.length>2000)JJ.buf.splice(0,JJ.buf.length-2000);jSimpan()}catch(_){}}
@@ -15195,10 +15195,11 @@ function qiPasang(root){if(!root)return;root.querySelectorAll(".f > small, .f > 
 const isAdmin=()=>S.user?.peran==="admin";
 
 /* tombol Pindai QR melayang: muncul di Beranda saat tombol besar Pindai sudah tergulir keluar layar */
-function fabQr(){let f=$("fabqr");const big=document.querySelector("main [data-act=qrscan]");const boleh=S.user&&!isAdmin()&&S.tab==="beranda"&&!S.id&&big;
+/* tombol Pindai QR: selalu melayang di pojok kanan bawah Beranda petugas (pengganti tombol kuning besar) */
+function fabQr(){let f=$("fabqr");const boleh=S.user&&!isAdmin()&&S.tab==="beranda"&&!S.id;
  if(!boleh){if(f)f.hidden=true;try{fabQr.io?.disconnect()}catch(_){}return}
- if(!f){f=document.createElement("button");f.type="button";f.id="fabqr";f.className="fabqr";f.dataset.act="qrscan";f.setAttribute("aria-label","Pindai QR label MMT");f.innerHTML=`<span aria-hidden="true" style="font-size:22px">▦</span><small>Pindai</small>`;document.body.appendChild(f)}
- f.dataset.v=big.dataset.v||"";f.hidden=true;try{fabQr.io?.disconnect();fabQr.io=new IntersectionObserver(e=>{f.hidden=e[0].isIntersecting});fabQr.io.observe(big)}catch(_){f.hidden=false}}
+ if(!f){f=document.createElement("button");f.type="button";f.id="fabqr";f.className="fabqr";f.dataset.act="qrscan";f.setAttribute("aria-label","Pindai QR label MMT");document.body.appendChild(f)}
+ const n=S.qrN||0;f.dataset.v=n>0?"lapor":"";f.setAttribute("aria-label",n>0?`Pindai QR & lapor pasang, ${n} belum dilaporkan`:"Pindai QR label MMT");f.innerHTML=`<span aria-hidden="true" style="font-size:22px">▦</span><small>Pindai</small>${n>0?`<i class="fabn">${n}</i>`:""}`;f.hidden=false}
 function renderWho(){
  if(S.user&&!isAdmin()&&innerWidth<=640){$("who").innerHTML=`<button type="button" class="avb" data-act="profil" aria-label="Akun ${esc(S.user.nama)}: masukan dan keluar">${esc(S.user.nama[0])}</button>`;return} /* HP: header ramping, Keluar & masukan di menu akun */
  $("who").innerHTML=S.user?`<span class="av" aria-hidden="true">${esc(S.user.nama[0])}</span><span>${esc(S.user.nama)}<br><small>${isDev()?"Developer · "+peranL(S.user):peranL(S.user)}</small></span><button type="button" data-act="masukan" aria-label="Kasih masukan" title="Kasih masukan">💬</button><button type="button" data-act="logout">Keluar</button>`:"";
@@ -16499,7 +16500,7 @@ function vHome(){
  ${um||ul.length?`<div class="pita">${um?`<button type="button" data-act="kabar">${ic("bell",20)}<span><b>${um} kabar baru</b></span>›</button>`:""}${ul.map(r=>`<button type="button" class="r" data-act="open" data-v="${r.id}">⚠️<span><b>Laporan ${esc(r.nama)} diminta ulang</b><br><small>${esc(r.laporUlang)}</small></span>›</button>`).join("")}</div>`:""}
  <div class="prog">${pr("Survey hari ini",n,tg,"linear-gradient(90deg,#0C1A69,#EC9B1B)",n>=tg?(n>tg?`lebih ${n-tg} · Jazakallahu khairan`:"target tercapai"):`kurang ${tg-n}`)}${pr("Pasang terverifikasi",np,tp,"#0f766e",w?`${w} menunggu verifikasi`:np>=tp?"target tercapai":`kurang ${tp-np}`)}</div>
  ${(()=>{const SM=semSaya(me);return SM.length?`<div class="card stack-g sem"><div class="ttl"><h3 style="margin:0">📌 Disematkan · ${SM.length}</h3></div>${SM.map(s=>{const r=rec(s.id);return `<button type="button" data-act="open" data-v="${esc(s.id)}" data-t="beranda"><span><b>${esc(r.nama)}</b> · ${esc(ST[r.status][0])}${s.k?`<br><small>“${esc(s.k)}”</small>`:""}<br><small class="hint">dari ${esc(nm(s.dari))} · ${esc(tgl(s.at))}</small></span>›</button>`}).join("")}</div>`:""})()}
- ${tugasSisa(me)-pasangTunggu(me)>0?`<button type="button" class="btn k lwbig" data-act="qrscan" data-v="lapor">▦ Pindai & lapor pasang<small style="font-weight:400;font-size:13px">Arahkan kamera ke QR label MMT · ${tugasSisa(me)-pasangTunggu(me)} belum dilaporkan</small></button>`:`<button type="button" class="btn o" data-act="qrscan" style="justify-self:start">▦ Pindai QR label MMT</button>`}
+ ${(S.qrN=Math.max(0,tugasSisa(me)-pasangTunggu(me)),"")}
  <div class="ttl"><h2 style="font-size:19px">Tugas hari ini · ${hi.length}</h2></div>
  ${hi.length?`<div class="seg" style="grid-template-columns:repeat(3,1fr);margin:0">${[["semua","Semua",hi.length],["survey","Survey",hi.filter(x=>x.k==="survey").length],["kirim","Kirim",hi.filter(x=>x.k==="kirim").length]].map(([k,l,c])=>`<button type="button" data-act="hf" data-v="${k}" aria-pressed="${f===k}">${l} (${c})</button>`).join("")}</div>
   ${HI.length>1?`<a class="btn k sticky-r" href="${esc(ruteURL(HI,pos))}" target="_blank" rel="noopener">${ic("pin",18)}Buka rute · ${HI.length} titik</a>`:""}
@@ -16508,6 +16509,7 @@ function vHome(){
  :`<div class="card empty"><b>Tidak ada tugas hari ini</b><span class="hint">Silakan survey lapak di wilayah ${esc(wilOf(u,"survey").join(", ")||"Anda")}.</span><button type="button" class="btn k" data-act="tab" data-v="baru">${ic("plus",18)}Survey lapak baru</button></div>`}
  ${nanti.length?`<details class="fold"${hi.length?"":" open"}><summary>Akan datang · ${nanti.length}</summary><div class="stack-g">${nanti.map(x=>tcard(x,today)).join("")}</div></details>`:""}
  ${selesai.length?`<details class="fold"><summary>Selesai hari ini · ${selesai.length}</summary><div class="list">${selesai.map(({r,t:tt,c})=>`<button type="button" class="item" data-act="open" data-t="${/^Survey/.test(tt)?"saya":"beranda"}" data-v="${r.id}"><img src="${safeSrc(fdSrc(r))}" alt=""><span><b>${esc(r.nama)}</b><span>${esc(tt)}</span><br>${c}</span></button>`).join("")}</div></details>`:""}
+ <div aria-hidden="true" style="height:72px"></div>
  </div>`;
 }
 
