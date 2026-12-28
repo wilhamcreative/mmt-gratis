@@ -15061,7 +15061,7 @@ const FOTO_KOSONG="data:image/svg+xml,"+encodeURIComponent('<svg xmlns="http://w
 const fdSrc=r=>(r&&r.fotoDepan&&r.fotoDepan.src&&!/^(fid|lid):/.test(r.fotoDepan.src))?r.fotoDepan.src:FOTO_KOSONG;
 /* data dari server/impor/versi lama bisa tidak lengkap: pastikan kolom daftar selalu ada agar tampilan tidak crash */
 const ID_OK=/^[A-Za-z0-9._-]{1,60}$/,idAman=s=>String(s??"").replace(/[^A-Za-z0-9._-]/g,"-").slice(0,60);
-function normRec(r){if(!r||typeof r!=="object")return r;
+function normRec(r){if(!r||typeof r!=="object")return r;if(r.status==="desain")r.status="disurvey"; /* status lama "di desainer" sudah tidak dipakai: tampil di Review & ACC */if(!Array.isArray(r.req))r.req=[];
  if(r.lapor&&typeof r.lapor.jarakSrv==="number")r.lapor.jarak=r.lapor.jarakSrv; /* jarak dihitung ulang server: angka dari HP tidak dipakai */
  for(const k of ["id","noPengajuan","maintOf","sjNo","digantiOleh"])if(r[k]!=null&&r[k]!==""&&!ID_OK.test(String(r[k])))r[k]=idAman(r[k]);if(r.maint&&r.maint.id!=null&&!ID_OK.test(String(r.maint.id)))r.maint.id=idAman(r.maint.id); /* nomor data tidak boleh berisi karakter yang bisa menyisip ke HTML */
  for(const k of ["lw","lh","lat","lng","akurasi","sj","ss"])if(r[k]!=null&&r[k]!==""&&typeof r[k]!=="number"){const n=parseFloat(r[k]);r[k]=Number.isFinite(n)?n:null}
@@ -15078,12 +15078,12 @@ function SRV(){try{const o=JSON.parse(localStorage.getItem(KEY+"-server")||"null
 const dbKey=()=>SRV()?KEY+"-srv":KEY;
 const META=["set","cnt","users","notif","sjs","pmsg","batches","apr","impLog","galeri","masukan","fitur","rilis"],META_P=["cnt","notif","pmsg","apr","masukan"];
 const BE={sid:null,since:"",hash:{},mhash:{},busy:false,t:null,status:"",tarikT:null,tunda:false};
-try{const x=JSON.parse(localStorage.getItem(KEY+"-sesi")||"null");if(x&&SRV()&&Date.now()-x.at<29*864e5)Object.assign(BE,{sid:x.sid,email:x.email,since:x.since||"",hash:x.hash||{},mhash:x.mhash||{}})}catch(_){}
-const simpanSesi=()=>{try{localStorage.setItem(KEY+"-sesi",JSON.stringify({sid:BE.sid,at:Date.now(),since:BE.since,hash:BE.hash,mhash:BE.mhash,email:S.user?.email||BE.email}))}catch(_){}};
+try{const x=JSON.parse(localStorage.getItem(KEY+"-sesi")||"null");if(x&&SRV()&&Date.now()-x.at<29*864e5)Object.assign(BE,{sid:x.sid,email:x.email,since:x.since||"",hash:x.hash||{},mhash:x.mhash||{},st:x.st||{}})}catch(_){}
+const simpanSesi=()=>{try{localStorage.setItem(KEY+"-sesi",JSON.stringify({sid:BE.sid,at:Date.now(),since:BE.since,hash:BE.hash,mhash:BE.mhash,st:BE.st||{},email:S.user?.email||BE.email}))}catch(_){}};
 function beStatus(s){BE.status=s;const el=$("bestat");if(el)el.textContent=s}
 /* galat di HP petugas dicatat ke Sheet "Log" agar admin tahu (dibatasi 20 per sesi) */
 /* ===== catatan pemakaian: layar, tombol, lama pengisian, isian yang kurang, error. TIDAK mencatat isi ketikan, nama/nomor pedagang, atau foto ===== */
-const APP_VER="20261228-0351";const JKEY=()=>KEY+"-jejak",JJ={buf:[],sesi:Math.random().toString(36).slice(2,10),layar:"",layarAt:Date.now(),kirim:0};
+const APP_VER="20261228-0445";const JKEY=()=>KEY+"-jejak",JJ={buf:[],sesi:Math.random().toString(36).slice(2,10),layar:"",layarAt:Date.now(),kirim:0};
 try{JJ.buf=JSON.parse(localStorage.getItem(KEY+"-jejak")||"[]");if(!Array.isArray(JJ.buf))JJ.buf=[]}catch(_){JJ.buf=[]}
 const jSimpan=()=>{clearTimeout(jSimpan.h);jSimpan.h=setTimeout(()=>{try{localStorage.setItem(JKEY(),JSON.stringify(JJ.buf))}catch(_){}},400)};
 function jejak(e,v){try{if(!S.user)return;JJ.buf.push({t:new Date().toISOString(),e,u:S.user.email,r:isDev()?"developer":isAdmin()?"admin":"petugas",s:JJ.layar,v:v==null?null:v,k:JJ.sesi});if(JJ.buf.length>2000)JJ.buf.splice(0,JJ.buf.length-2000);jSimpan()}catch(_){}}
@@ -15116,17 +15116,18 @@ async function beUraiBerkas(r,denganHD){const tasks=[];const walk=o=>{if(!o||typ
 async function siapHD(recs){if(!SRV())return;for(const r of recs)if(r)await beUraiBerkas(r,true)}
 function beJadwal(){clearTimeout(BE.t);BE.t=setTimeout(beKirim,1500)}
 async function beKirim(){if(!BE.sid||!SRV())return;await SIAP;if(BE.busy){BE.tunda=true;return}if(isOff()){beStatus("Tanpa sinyal: perubahan menunggu dikirim");return}BE.busy=true;
- try{const semua=DB.recs.filter(r=>BE.hash[r.id]!==recHash(r)&&(!isDev()||r.ujiDev)),gagalUp=[];const lapor=/^(kirimsekarang|sync)$/.test(SB.tag);let iU=0;for(const r of semua){if(lapor)sibukPersen(5+iU/Math.max(1,semua.length)*65,`Mengunggah foto data ${iU+1} dari ${semua.length}…`);iU++;try{await beUnggahBerkas(r)}catch(e){if(/Sesi habis|koneksi|waktu habis/i.test(e.message))throw e;gagalUp.push(r.id);catatGalat("Unggah foto "+r.id+": "+e.message)}}
+ try{try{const jt=await api("tarik",{since:BE.since});BE.busy=false;await beTarik(false,jt);BE.busy=true}catch(e){if(/Sesi habis/.test(e.message))throw e}
+  const semua=DB.recs.filter(r=>BE.hash[r.id]!==recHash(r)&&(!isDev()||r.ujiDev)),gagalUp=[];const lapor=/^(kirimsekarang|sync)$/.test(SB.tag);let iU=0;for(const r of semua){if(lapor)sibukPersen(5+iU/Math.max(1,semua.length)*65,`Mengunggah foto data ${iU+1} dari ${semua.length}…`);iU++;try{await beUnggahBerkas(r)}catch(e){if(/Sesi habis|koneksi|waktu habis/i.test(e.message))throw e;gagalUp.push(r.id);catatGalat("Unggah foto "+r.id+": "+e.message)}}
   const dirty=semua.filter(r=>!gagalUp.includes(r.id)); /* satu foto bermasalah tidak menghentikan data lain */
   if(isAdminAsli()){try{await galUnggah()}catch(e){if(/Sesi habis|koneksi|waktu habis/i.test(e.message))throw e;catatGalat("Unggah galeri: "+e.message)}}
-  const recs=dirty.map(serRec),meta={};for(const k of META)if(DB[k]!==undefined&&(isAdminAsli()||META_P.includes(k)||(isDev()&&["fitur","rilis"].includes(k)))){const h=JSON.stringify(DB[k]);if(BE.mhash[k]!==h)meta[k]=DB[k]}
+  BE.st=BE.st||{};const recs=dirty.map(r=>{const o=serRec(r);if(BE.st[r.id])o._st0=BE.st[r.id];return o}),meta={};for(const k of META)if(DB[k]!==undefined&&(isAdminAsli()||META_P.includes(k)||(isDev()&&["fitur","rilis"].includes(k)))){const h=JSON.stringify(DB[k]);if(BE.mhash[k]!==h)meta[k]=DB[k]}
   if(!recs.length&&!Object.keys(meta).length){beStatus("Tersinkron "+jamNow());return}
   beStatus(`Mengirim ${recs.length} data…`);if(lapor){sibukPersen(72,`Menyimpan ${recs.length} data ke server…`);sibukPerkiraan(72,96,4000)}const j=await api("kirim",{recs,meta});if(lapor)sibukPersen(98,"Selesai menyimpan…");
   for(const [a,b] of Object.entries(j.ganti||{})){const r=rec(a);if(r){r.id=b;addLog(r,`Nomor ${a} sudah dipakai perangkat lain, otomatis diganti ${b}`)}}
-  for(const r of dirty)if(j.diterima.includes(r.id))BE.hash[r.id]=recHash(r);for(const k of Object.keys(meta))BE.mhash[k]=JSON.stringify(DB[k]);
+  for(const r of dirty)if(j.diterima.includes(r.id)){BE.hash[r.id]=recHash(r);BE.st[r.id]=r.status}for(const k of Object.keys(meta))BE.mhash[k]=JSON.stringify(DB[k]);
   let diganti=false;for(const id of j.ditolak||[]){if(/^meta:/.test(id))continue;const i=DB.recs.findIndex(x=>x.id===id);if(i<0)continue;const lokal=DB.recs[i],why=(j.alasan||{})[id]||"ditolak server";
    DB.tolakan=[...(DB.tolakan||[]),{id,at:new Date().toISOString(),alasan:why,data:serRec(lokal)}].slice(-30); /* salinan perubahan yang ditolak tetap disimpan di HP */
-   const sv=(j.versi||{})[id];if(sv){normRec(sv);await beUraiBerkas(sv,false);DB.recs.splice(i,1);const k=DB.recs.findIndex(x=>x.id===sv.id);if(k>=0)DB.recs[k]=sv;else DB.recs.push(sv);BE.hash[sv.id]=recHash(sv);if(sv.id!==id)delete BE.hash[id];diganti=true}
+   const sv=(j.versi||{})[id];if(sv){normRec(sv);await beUraiBerkas(sv,false);DB.recs.splice(i,1);const k=DB.recs.findIndex(x=>x.id===sv.id);if(k>=0)DB.recs[k]=sv;else DB.recs.push(sv);BE.hash[sv.id]=recHash(sv);BE.st[sv.id]=sv.status;if(sv.id!==id)delete BE.hash[id];diganti=true}
    toast(`Perubahan ${id} ditolak: ${why}. Data dikembalikan ke versi server; hubungi admin bila perlu.`)}
   beStatus(j.ditolak.length?"Sebagian ditolak server: "+j.ditolak.join(", "):gagalUp.length?"Foto gagal diunggah: "+gagalUp.join(", ")+" (dicoba lagi)":"Tersimpan ke server "+jamNow());if(gagalUp.length){clearTimeout(BE.t);BE.t=setTimeout(beKirim,60000)}if(Object.keys(j.ganti||{}).length||diganti){saveLokal();go()}else saveLokal();simpanSesi()}
  catch(e){beStatus("Gagal kirim: "+e.message+". Dicoba lagi otomatis.");catatGalat("Kirim: "+e.message);clearTimeout(BE.t);BE.t=setTimeout(beKirim,20000)}finally{BE.busy=false;if(BE.tunda){BE.tunda=false;beJadwal()}}}
@@ -15134,14 +15135,15 @@ function saveLokal(){const s=BE.sid;BE.sid=null;save();BE.sid=s}
 const jamNow=()=>new Intl.DateTimeFormat("id-ID",{timeZone:TZ,hour:"2-digit",minute:"2-digit"}).format(new Date());
 const sibukKetik=()=>!!$("modal").innerHTML||S.tab==="baru"||/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName||"");
 async function beTarik(semua,pre){if(!BE.sid||!SRV()||(isOff()&&!pre))return;await SIAP;try{const j=pre||await api("tarik",{since:semua?"":BE.since});let ubah=false;
-  for(const x of j.recs){delete x._ver;normRec(x);if(x.noPengajuan&&x.noPengajuan!==x.id){const i=DB.recs.findIndex(r=>r.id===x.noPengajuan);if(i>=0){DB.recs.splice(i,1);delete BE.hash[x.noPengajuan];ubah=true}} /* nomor pengajuan sudah diganti nomor MMT di HP lain */const cur=rec(x.id);if(cur&&BE.hash[cur.id]&&BE.hash[cur.id]!==recHash(cur))continue;if(cur&&JSON.stringify(serRec(cur))===JSON.stringify(x))continue;await beUraiBerkas(x,false);if(cur){for(const k of Object.keys(cur))delete cur[k];Object.assign(cur,x)}else DB.recs.push(x);BE.hash[x.id]=recHash(cur||x);ubah=true}
+  for(const x of j.recs){delete x._ver;normRec(x);if(x.noPengajuan&&x.noPengajuan!==x.id){const i=DB.recs.findIndex(r=>r.id===x.noPengajuan);if(i>=0){DB.recs.splice(i,1);delete BE.hash[x.noPengajuan];ubah=true}} /* nomor pengajuan sudah diganti nomor MMT di HP lain */const cur=rec(x.id);BE.st=BE.st||{};if(cur&&BE.hash[cur.id]&&BE.hash[cur.id]!==recHash(cur)){const s0=BE.st[cur.id];if(!(s0&&x.status!==s0&&cur.status===s0))continue; /* status di server sudah berubah (mis. sudah di-ACC di perangkat lain) sedangkan HP ini hanya mengubah isi: perubahan HP ini disimpan sebagai tolakan, data mengikuti server */
+   DB.tolakan=[...(DB.tolakan||[]),{id:cur.id,at:new Date().toISOString(),alasan:`Bentrok: status di server sudah ${ST[x.status]?.[0]||x.status}`,data:serRec(cur)}].slice(-30);toast(`${cur.id} sudah diubah di perangkat lain (${ST[x.status]?.[0]||x.status}). Perubahan di perangkat ini tidak dipakai.`)}if(cur&&JSON.stringify(serRec(cur))===JSON.stringify(x)){BE.st[x.id]=x.status;continue}await beUraiBerkas(x,false);if(cur){for(const k of Object.keys(cur))delete cur[k];Object.assign(cur,x)}else DB.recs.push(x);BE.hash[x.id]=recHash(cur||x);BE.st[x.id]=x.status;ubah=true}
   for(const [k,v] of Object.entries(j.meta||{})){const h=JSON.stringify(v);if(BE.mhash[k]===h)continue;if(k==="set")DB.set={...DEF_SET,...v};else DB[k]=v;BE.mhash[k]=JSON.stringify(DB[k]);ubah=true}
   if(Array.isArray(j.ids)){ /* petugas: server hanya mengirim data tugasnya; data lain yang masih tersimpan di HP dihapus (kecuali yang belum terkirim) */
    const izin=new Set(j.ids),sbl=DB.recs.length;DB.recs=DB.recs.filter(r=>izin.has(r.id)||!BE.hash[r.id]||BE.hash[r.id]!==recHash(r));for(const k of Object.keys(BE.hash))if(!izin.has(k)&&!DB.recs.some(r=>r.id===k))delete BE.hash[k];if(DB.recs.length!==sbl)ubah=true}
   if(j.pakai&&typeof j.pakai==="object"){const h=JSON.stringify(j.pakai);if(JSON.stringify(DB.pakaiSrv||null)!==h){DB.pakaiSrv=j.pakai;ubah=true}}
   if(j.meta?.hapus&&terapkanHapus())ubah=true;BE.since=j.waktu;simpanSesi();if(ubah){saveLokal();if(S.user){const me=userBy(S.user.email);if(me)S.user=me;if(!sibukKetik())go()}}beStatus("Tersinkron "+jamNow())}
  catch(e){if(!/Sesi habis/.test(e.message))beStatus("Gagal mengambil data: "+e.message)}}
-function beMulaiSinkron(){clearInterval(BE.tarikT);BE.tarikT=setInterval(()=>{if(document.visibilityState!=="hidden")beTarik(false)},45000);beKirim()}
+function beMulaiSinkron(){BE.st=BE.st||{};for(const r of DB.recs)if(!BE.st[r.id]&&BE.hash[r.id]&&BE.hash[r.id]===recHash(r))BE.st[r.id]=r.status;clearInterval(BE.tarikT);BE.tarikT=setInterval(()=>{if(document.visibilityState!=="hidden")beTarik(false)},45000);beKirim()}
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&BE.sid)beTarik(false)});
 addEventListener("online",()=>{if(BE.sid){beKirim();beTarik(false)}});
 function belumTerkirim(){if(!SRV())return [];return DB.recs.filter(r=>BE.hash[r.id]!==recHash(r))}
@@ -15647,7 +15649,7 @@ const C={
  tgl:{h:"Tanggal",v:r=>tgl(when(r),false),t:"t",k:r=>when(r)||""},
  jenis:{h:"Jenis",v:r=>KAT[r.kategori]?.[0]||"—",t:"s",html:r=>katChip(r.kategori)},
  sumber:{h:"Sumber",v:r=>SRC[r.sumber]||"—",t:"s"},
- lapak:{h:"Nama lapak",v:r=>r.nama,t:"t",html:r=>`<b>${esc(r.nama)}</b>${r.req.some(q=>!q.done)?` <span class="chip" style="background:#b42318">ubah</span>`:""}${(r.dup||[]).length?` <span class="chip" style="background:#8a5a00">ganda?</span>`:""}`},
+ lapak:{h:"Nama lapak",v:r=>r.nama,t:"t",html:r=>`<b>${esc(r.nama)}</b>${(r.req||[]).some(q=>!q.done)?` <span class="chip" style="background:#b42318">ubah</span>`:""}${(r.dup||[]).length?` <span class="chip" style="background:#8a5a00">ganda?</span>`:""}`},
  pemilik:{h:"Pemilik",v:r=>r.pemilik,t:"t"},
  kel:{h:"Kelurahan",v:r=>r.kel,t:"t"},kec:{h:"Kecamatan",v:r=>r.kec,t:"s"},
  petugas:{h:"Petugas survey",v:r=>r.surveyor?nm(r.surveyor):r.survey?nm(r.survey.petugas)+" (dijadwalkan)":"—",t:"s"},
@@ -16936,7 +16938,7 @@ document.addEventListener("submit",e=>{
  const hot=window.claude?.hot;const boot=d=>{if(d&&d.u){S.user=userBy(d.u)||null;S.tab=d.tab||"beranda";S.tabs=d.tabs||[{id:"dash"}];S.at=d.at||"dash";S.id=d.id||null;S.draft=d.draft||null}if(!S.user&&location.hash==="#devframe"){try{const pe=window.parent?.__MMT?.S?.user?.email;if(pe&&userBy(pe))S.user=userBy(pe)}catch(_){}}if(!S.user&&BE.sid&&SRV()){try{const x=JSON.parse(localStorage.getItem(KEY+"-sesi")||"null");if(x&&x.email&&userBy(x.email))S.user=userBy(x.email)}catch(_){}}go();if(S.user&&BE.sid)beMulaiSinkron();if(S.user)setTimeout(qrHash,60);if(!navMulai.ok){navMulai.ok=1;navMulai();jLayar()}};
  hot?.snapshot?.(()=>({u:S.user?.email,tab:S.tab,tabs:S.tabs,at:S.at,id:S.id,draft:S.draft?{...S.draft,fotoDepan:null,formTtd:null,extra:[],dagangan:S.draft.dagangan==="sample"?"sample":null}:null}));
  hot?.ready?hot.ready(boot):boot(hot?.data);
- window.__MMT={sidikFile,fotoKembar,lapView,_setAI:m=>{BGAI=Promise.resolve(m)},DB:()=>DB,save:()=>save(),S,act,makePDF,rec,kualitas,mount,cetakPDF,svgCetak,pdfFonts,labelPDF,beMasuk,BE,beKirim,beTarik,jKirim};
+ window.__MMT={tState,belumTerkirim,sidikFile,fotoKembar,lapView,_setAI:m=>{BGAI=Promise.resolve(m)},DB:()=>DB,save:()=>save(),S,act,makePDF,rec,kualitas,mount,cetakPDF,svgCetak,pdfFonts,labelPDF,beMasuk,BE,beKirim,beTarik,jKirim};
 })();
 }
 </script>
