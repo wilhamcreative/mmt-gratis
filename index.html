@@ -15083,7 +15083,7 @@ const simpanSesi=()=>{try{localStorage.setItem(KEY+"-sesi",JSON.stringify({sid:B
 function beStatus(s){BE.status=s;const el=$("bestat");if(el)el.textContent=s}
 /* galat di HP petugas dicatat ke Sheet "Log" agar admin tahu (dibatasi 20 per sesi) */
 /* ===== catatan pemakaian: layar, tombol, lama pengisian, isian yang kurang, error. TIDAK mencatat isi ketikan, nama/nomor pedagang, atau foto ===== */
-const APP_VER="20261228-0339";const JKEY=()=>KEY+"-jejak",JJ={buf:[],sesi:Math.random().toString(36).slice(2,10),layar:"",layarAt:Date.now(),kirim:0};
+const APP_VER="20261228-0351";const JKEY=()=>KEY+"-jejak",JJ={buf:[],sesi:Math.random().toString(36).slice(2,10),layar:"",layarAt:Date.now(),kirim:0};
 try{JJ.buf=JSON.parse(localStorage.getItem(KEY+"-jejak")||"[]");if(!Array.isArray(JJ.buf))JJ.buf=[]}catch(_){JJ.buf=[]}
 const jSimpan=()=>{clearTimeout(jSimpan.h);jSimpan.h=setTimeout(()=>{try{localStorage.setItem(JKEY(),JSON.stringify(JJ.buf))}catch(_){}},400)};
 function jejak(e,v){try{if(!S.user)return;JJ.buf.push({t:new Date().toISOString(),e,u:S.user.email,r:isDev()?"developer":isAdmin()?"admin":"petugas",s:JJ.layar,v:v==null?null:v,k:JJ.sesi});if(JJ.buf.length>2000)JJ.buf.splice(0,JJ.buf.length-2000);jSimpan()}catch(_){}}
@@ -15380,6 +15380,7 @@ function renderPed(){const el=$("ped"),d=S.draft;if(!el||!d)return;if(!PSVG){el.
   <div class="stack-g" style="flex:1;min-width:160px"><label class="f">Besar ${esc(EL[S.psel]||"")} <output id="psco">${Math.round((L.s||1)*100)}%</output><input type="range" id="psc" min="40" max="200" step="5" value="${Math.round((L.s||1)*100)}"></label>
   <div class="row" style="gap:6px"><button type="button" class="btn o" data-act="pscb" data-v="-5" aria-label="Perkecil">－ Kecil</button><button type="button" class="btn o" data-act="pscb" data-v="5" aria-label="Perbesar">＋ Besar</button></div>
   <div class="row"><button type="button" class="btn o" data-act="prsel">Kembalikan elemen ini</button><button type="button" class="btn o" data-act="prall">Kembalikan semua</button></div></div></div>
+  <p class="info" style="margin:0;font-size:14px">ℹ️ Perubahan desain tersimpan di HP dulu. Admin baru menerima setelah Anda menekan tombol <b>${d.fromTask?"Kirim hasil survey":d.id?"Simpan perubahan":"Kirim survey"}</b> di bagian paling bawah.</p>
   <p id="pedwarn" class="warnx" style="margin:0" hidden>⚠️ Sebagian elemen keluar dari banner dan akan terpotong saat dicetak. Geser ke dalam atau perkecil.</p>
   <button type="button" class="btn k" data-act="pedtutup" style="justify-self:start">✓ Selesai edit</button></div></details>`;
  const det=el.querySelector("details");S.pedOpen=det.open;$("prev").classList.toggle("edon",det.open);det.addEventListener("toggle",e=>{const o=e.target.open;if(o!==S.pedOpen){S.pedOpen=o;renderPed();if(o)$("prev").scrollIntoView({block:"center",behavior:"smooth"})}});pSelBox()}
@@ -16697,7 +16698,7 @@ async function act(a,v,el){
  if(a==="tplsedia"){const tp=(DB.set.tplSedia||[])[+v];if(!tp)return;const ta=$("sediaTxt"),cur=(ta.value||"").split(/[,\n;]+/).map(x=>x.trim()).filter(Boolean),prev=(DB.set.tplSedia.find(x=>x[0]===S.draft.jenisTpl)?.[1]||"").split(",").map(x=>x.trim().toLowerCase());const keep=cur.filter(x=>!prev.includes(x.toLowerCase()));const add=tp[1].split(",").map(x=>x.trim()).filter(x=>!keep.some(y=>y.toLowerCase()===x.toLowerCase()));S.draft.jenisTpl=tp[0];setSedia([...add,...keep].join(", "));document.querySelectorAll(".tplrow button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.v===v));renderSug();return}
  if(a==="psel"){S.psel=v;S.pedOpen=true;return renderPed()}
  if(a==="pscb"){const d=S.draft;if(!d||!PSVG)return;const L=lay(d,S.psel);L.s=Math.round(clamp((L.s||1)+(+v)/100,.4,2)*100)/100;applyLayout(PSVG,d.layout);pSelBox();const o=$("psco"),r=$("psc");if(o)o.textContent=Math.round(L.s*100)+"%";if(r)r.value=Math.round(L.s*100);simpanDraf();return}
- if(a==="pedtutup"){S.pedOpen=false;renderPed();return}
+ if(a==="pedtutup"){S.pedOpen=false;renderPed();return toast(`Desain diubah. Tekan "${S.draft?.fromTask?"Kirim hasil survey":S.draft?.id?"Simpan perubahan":"Kirim survey"}" di bawah agar admin menerima.`)}
  if(a==="pmv"){const d=S.draft;if(!d||!PSVG)return;const L=lay(d,S.psel),[x,y]=v.split(",").map(Number);L.dx=clamp(L.dx+x*0.01,-0.6,0.6);L.dy=clamp(L.dy+y*0.01,-0.6,0.6);applyLayout(PSVG,d.layout);pSelBox();simpanDraf();return}
  if(a==="prsel"){const d=S.draft;if(!d)return;if(d.layout)delete d.layout[S.psel];simpanDraf();return drawPrev()}
  if(a==="prall"){const d=S.draft;if(!d)return;d.layout={};simpanDraf();return drawPrev()}
