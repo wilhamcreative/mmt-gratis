@@ -13911,6 +13911,19 @@ const fstr=f=>FONTS[f]?`${FONTS[f].it?"italic ":""}${FONTS[f].w} 1000px "${FONTS
 const fcss=f=>FONTS[f]?`font-family:'${FONTS[f].fam}';font-weight:${FONTS[f].w};font-style:${FONTS[f].it?"italic":"normal"}`:`font-family:'${f}'`;
 const PERIODE={A:[142,6006,57,"#000000"],B:[132,3826,55,WHITE],C:[168,2281,47,WHITE]};
 const PANEL={B:3123,C:3415},HEADER_A=2046;
+/* ruang logo Darul Hisan selalu ±35% banner: A = tinggi pita kepala, B/C = lebar panel kiri. Kotak logo diukur dari file template. */
+const RUANG_LOGO=0.35,LOGO_BOX={A:{x:1379,y:296,w:3157,h:1285},B:{x:528,y:524,w:1683,h:2889},C:{x:246,y:582,w:2766,h:1199}},PANEL_DALAM={B:2861,C:3258},KEPALA_A_DATAR=1561;
+/* proporsi logo mengikuti hasil ukur desain desainer (Warung'e Mbak Erna, Teras Omah, Pak Ranto, Abu Zea, Suegerrr, Mbak Wulandari, Teras Jajan):
+   logo tumpuk: lingkaran ±0,82 lebar tulisan (seimbang, permintaan pemilik), jarak ±0,07 lebar tulisan; blok ±0,66 lebar panel dongker, tinggi maks ±0,80 banner, sedikit ke kiri mengikuti lengkung;
+   logo mendatar: blok ±0,84 lebar panel, tinggi maks ±0,62 banner; template A: blok ±0,88 kedalaman header dongker, agak turun mengikuti lengkung */
+const TUMPUK={cx:528+1683/2,ty:2275,tw:1683,th:1138,c:{x:541,y:524,d:1657},rasio:0.82,jarak:0.07};
+function logoTumpuk(lg){const k=[...lg.children];if(k.length<4)return null;const T=TUMPUK,d=T.tw*T.rasio,s=d/T.c.d,top=T.ty-T.jarak*T.tw-d;
+ const NS2="http://www.w3.org/2000/svg",wrap=document.createElementNS(NS2,"g"),gc=document.createElementNS(NS2,"g");
+ gc.setAttribute("transform",`translate(${(T.cx-d/2).toFixed(1)} ${top.toFixed(1)}) scale(${s.toFixed(4)}) translate(${-T.c.x} ${-T.c.y})`);
+ for(const e of k.slice(0,3))gc.appendChild(e.cloneNode(true));wrap.appendChild(gc);for(const e of k.slice(3))wrap.appendChild(e.cloneNode(true));
+ return {el:wrap,L:{x:528,y:top,w:T.tw,h:T.ty+T.th-top}}}
+function logoLepas(fam){const {P,css}=muat(fam);const g=P.kepala.find(e=>e.tagName==="g");if(!g)return null;const warna={};for(const m of css.matchAll(/\.(fil\d+|str\d+)\s*\{([^}]*)\}/g))warna[m[1]]=m[2].trim();const c=g.cloneNode(true);
+ for(const el of [c,...c.querySelectorAll("*")]){const cl=(el.getAttribute("class")||"").split(/\s+/).filter(Boolean);if(!cl.length)continue;const st=cl.map(k=>warna[k]||"").filter(Boolean).join(";");el.removeAttribute("class");if(st)el.setAttribute("style",(st+";"+(el.getAttribute("style")||"")).replace(/;+$/,""))}return c}
 const BULAN=["JANUARI","FEBRUARI","MARET","APRIL","MEI","JUNI","JULI","AGUSTUS","SEPTEMBER","OKTOBER","NOVEMBER","DESEMBER"];
 const SAPAAN=new Set("bu ibu pak bapak mbak mba mas mami papi mak emak bude pakde cak ning kak om tante abah umi uni uda koh cik ci bang teh neng akang mpok bunda ayah eyang mbah bi bibi".split(" "));
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -13933,6 +13946,9 @@ function muat(fam){
  root.querySelectorAll("path").forEach(p=>{const d=p.getAttribute("d")||"";if(d.length<900&&(d.match(/z/g)||[]).length>=2&&/^M[\d.]+ [\d.]+c[\d.]+,0 [\d.]+,[\d.]+ [\d.]+,[\d.]+ 0,/.test(d))p.setAttribute("style",((p.getAttribute("style")||"")+";fill-rule:evenodd").replace(/^;/,""))});
  const [,,Wt,Ht]=root.getAttribute("viewBox").split(/\s+/).map(Number);
  const css=(root.querySelector("style")||{}).textContent||"";
+ /* warna kelas ditanam langsung di tiap elemen: template A, B, C memakai nama kelas sama (fil7, fil10, …) dengan warna berbeda, jadi bila beberapa banner tampil di satu halaman warnanya saling menimpa */
+ const warna={};for(const m of css.matchAll(/\.(fil\d+|str\d+)\s*\{([^}]*)\}/g))warna[m[1]]=m[2].trim();
+ for(const el of root.querySelectorAll("[class]")){const st=(el.getAttribute("class")||"").split(/\s+/).map(k=>warna[k]||"").filter(Boolean).join(";");if(st)el.setAttribute("style",(st+";"+(el.getAttribute("style")||"")).replace(/;+$/,""))}
  const layer=[...root.children].find(e=>e.tagName==="g");
  const kids=[...layer.children].filter(e=>e.tagName!=="metadata");const flat=[];
  for(const c of kids){
@@ -13949,7 +13965,7 @@ function muat(fam){
   else if((t==="path"||t==="polygon")&&(cls==="fil5"||cls==="fil11"))P.periode.push(c);
   else P.kepala.push(c);
  }
- return parsed[fam]={Wt,Ht,P,css,style:root.getAttribute("style")||""};
+ return parsed[fam]={Wt,Ht,P,css,warna,style:root.getAttribute("style")||""};
 }
 const ser=el=>new XMLSerializer().serializeToString(el).replace(/ xmlns="[^"]*"/g,"");
 function pilAdmin(pilEl,nomor){
@@ -14190,18 +14206,23 @@ function isi(o,fam,box,d){
  return bawah}
 const templat=(lw,lh)=>{const r=lw/lh;return r<=1.6?"A":r<=3.3?"B":"C"};
 function susun(d,preview){
- GBOX=null;const W=d.lw,H=d.lh,r=W/H,fam=templat(W,H);const {Wt,Ht,P,css,style}=muat(fam);
+ GBOX=null;const W=d.lw,H=d.lh,r=W/H,fam=templat(W,H);const {Wt,Ht,P,css,style,warna}=muat(fam);
  let Wn,Hn;if(fam==="A"&&r<=Wt/Ht){Wn=Wt;Hn=Wt/r}else{Wn=Ht*r;Hn=Ht}
  const k=Math.min(1,Math.max(0.7,Wn/Wt));const pojok=`translate(${fmt(Wn)} ${fmt(Hn)}) scale(${k.toFixed(4)}) translate(${-Wt} ${-Ht})`;
  const g=(els,tf)=>`<g${tf?` transform="${tf}"`:""}>${els.map(ser).join("")}</g>`;
- const out=[`<style>${css}</style>`,`<rect width="${fmt(Wn)}" height="${fmt(Hn)}" class="fil0"/>`];
+ const out=[`<style>${css}</style>`,`<rect width="${fmt(Wn)}" height="${fmt(Hn)}" class="fil0" style="${esc(warna.fil0||"")}"/>`];
  let box,px,py,ch,col;const nomor=(d.waadm||"").trim()||TEMPLATE_NUMBER;
  if(fam==="A"){const dy=Hn-Ht;
-  if(Wn>Wt){out.push(g(P.kepala.filter(e=>e.tagName!=="g"),`scale(${(Wn/Wt).toFixed(4)} 1)`));out.push(g(P.kepala.filter(e=>e.tagName==="g"),`translate(${fmt((Wn-Wt)/2)} 0)`))}else out.push(g(P.kepala));
+  const sH=RUANG_LOGO*Hn/HEADER_A,L=LOGO_BOX.A,sL=Math.min(sH*0.88*KEPALA_A_DATAR/L.h,Wn*0.62/L.w);
+  out.push(g(P.kepala.filter(e=>e.tagName!=="g"),`scale(${(Wn/Wt).toFixed(4)} ${sH.toFixed(4)})`));
+  out.push(g(P.kepala.filter(e=>e.tagName==="g"),`translate(${fmt(Wn/2-(L.x+L.w/2)*sL)} ${fmt(KEPALA_A_DATAR*sH*0.56-(L.y+L.h/2)*sL)}) scale(${sL.toFixed(4)})`));
   out.push(g([...P.ombak,...P.berawal],pojok));out.push(`<g transform="translate(0 ${fmt(dy)})">${P.pil.map(e=>pilAdmin(e,nomor)).join("")}</g>`);
-  [px,py,ch,col]=PERIODE.A;py+=dy;box=[Wn*0.05,HEADER_A+180,Wn*0.95,Hn-(Ht-5150)*k];
- }else{out.push(g(P.kepala));out.push(g([...P.ombak,...P.berawal],pojok));out.push(`<g${fam==="C"?` transform="${pojok}"`:""}>${P.pil.map(e=>pilAdmin(e,nomor)).join("")}</g>`);
-  [px,py,ch,col]=PERIODE[fam];const m=Hn*0.06;box=[PANEL[fam]+m*1.3,m,Wn-m,Hn*(fam==="B"?0.86:0.82)]}
+  [px,py,ch,col]=PERIODE.A;py+=dy;box=[Wn*0.05,HEADER_A*sH+Hn*0.025,Wn*0.95,Hn-(Ht-5150)*k];
+ }else{const Pw=RUANG_LOGO*Wn,sx=Pw/PANEL[fam],dalam=PANEL_DALAM[fam]*sx,tumpuk=Pw/Hn<1.3,lf=tumpuk?"B":"C";let L=LOGO_BOX[lf],lg=lf===fam?P.kepala.find(e=>e.tagName==="g"):logoLepas(lf);if(lg&&tumpuk){const t=logoTumpuk(lg);if(t){lg=t.el;L=t.L}}
+  out.push(g(P.kepala.filter(e=>e.tagName!=="g"),`scale(${sx.toFixed(4)} 1)`));
+  if(lg){const sL=Math.min(dalam*(tumpuk?0.66:0.84)/L.w,Hn*(tumpuk?0.80:0.62)/L.h,1.3);out.push(g([lg],`translate(${fmt(dalam*(tumpuk?0.45:0.47)-(L.x+L.w/2)*sL)} ${fmt(Hn*0.49-(L.y+L.h/2)*sL)}) scale(${sL.toFixed(4)})`))}
+  out.push(g([...P.ombak,...P.berawal],pojok));out.push(`<g${fam==="C"?` transform="${pojok}"`:""}>${P.pil.map(e=>pilAdmin(e,nomor)).join("")}</g>`);
+  [px,py,ch,col]=PERIODE[fam];const m=Hn*0.06;box=[Pw+m*1.3,m,Wn-m,Hn*(fam==="B"?0.86:0.82)]}
  out.push(`<text x="${px}" y="${fmt(py)}" style="font-family:'${F_SANS}';font-size:${fmt(ch/cap(F_SANS))}px;fill:${col}">${esc(d.periode)}</text>`);
  const o={h1:[],h2:[],tag:[],sedia:[],alamat:[],foto:[],foto2:[],foto3:[],foto4:[],bulat:[],wa:[]};const bawah=isi(o,fam,box,d);const shift=bawah&&bawah<box[3]?(box[3]-bawah)/2:0;
  out.push(`<g transform="translate(0 ${fmt(shift)})">${["foto4","foto3","foto2","foto","sedia","alamat","wa","h1","h2","tag","bulat"].map(kk=>`<g data-el="${kk}">${o[kk].join("")}</g>`).join("")}</g>`);
@@ -15269,7 +15290,7 @@ const simpanSesi=()=>{try{localStorage.setItem(KEY+"-sesi",JSON.stringify({sid:B
 function beStatus(s){BE.status=s;const el=$("bestat");if(el)el.textContent=s}
 /* galat di HP petugas dicatat ke Sheet "Log" agar admin tahu (dibatasi 20 per sesi) */
 /* ===== catatan pemakaian: layar, tombol, lama pengisian, isian yang kurang, error. TIDAK mencatat isi ketikan, nama/nomor pedagang, atau foto ===== */
-const APP_VER="20261229-0541";const JKEY=()=>KEY+"-jejak",JJ={buf:[],sesi:Math.random().toString(36).slice(2,10),layar:"",layarAt:Date.now(),kirim:0};
+const APP_VER="20261230-0102";const JKEY=()=>KEY+"-jejak",JJ={buf:[],sesi:Math.random().toString(36).slice(2,10),layar:"",layarAt:Date.now(),kirim:0};
 try{JJ.buf=JSON.parse(localStorage.getItem(KEY+"-jejak")||"[]");if(!Array.isArray(JJ.buf))JJ.buf=[]}catch(_){JJ.buf=[]}
 const jSimpan=()=>{clearTimeout(jSimpan.h);jSimpan.h=setTimeout(()=>{try{localStorage.setItem(JKEY(),JSON.stringify(JJ.buf))}catch(_){}},400)};
 function jejak(e,v){try{if(!S.user)return;JJ.buf.push({t:new Date().toISOString(),e,u:S.user.email,r:isDev()?"developer":isAdmin()?"admin":"petugas",s:JJ.layar,v:v==null?null:v,k:JJ.sesi});if(JJ.buf.length>2000)JJ.buf.splice(0,JJ.buf.length-2000);jSimpan()}catch(_){}}
