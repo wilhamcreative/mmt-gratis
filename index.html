@@ -14856,7 +14856,8 @@ async function lwKirim(){lwKameraStop();const r=rec(LW.id);modal("");S.id=r.id;S
 /* ---------- masa uji coba ---------- */
 const tglOps=()=>DB.set?.mulaiOps||"2027-01-01";
 const batasOps=()=>Date.parse(tglOps()+"T00:00:00+07:00");
-function asalRec(r){return r.diajukanAt||r.surveyAt||r.log?.[0]?.at||""}
+/* data yang diinput admin dari Excel (impor) adalah data asli: tidak pernah uji coba, tidak ikut dibersihkan, walau tanggal surveynya sebelum mulai operasional */
+function asalRec(r){if(r.impor&&!r.ujiDev)return "";return r.diajukanAt||r.surveyAt||r.log?.[0]?.at||""}
 function isUji(r){if(r.ujiDev)return true;const a=asalRec(r);return !!a&&Date.parse(a)<batasOps()}
 const ujiChip=r=>r&&isUji(r)?` <span class="chip" style="background:#9a3412">UJI COBA</span>`:"";
 const masaUji=()=>Date.now()<batasOps();
@@ -15331,7 +15332,7 @@ const simpanSesi=()=>{try{localStorage.setItem(KEY+"-sesi",JSON.stringify({sid:B
 function beStatus(s){BE.status=s;const el=$("bestat");if(el)el.textContent=s}
 /* galat di HP petugas dicatat ke Sheet "Log" agar admin tahu (dibatasi 20 per sesi) */
 /* ===== catatan pemakaian: layar, tombol, lama pengisian, isian yang kurang, error. TIDAK mencatat isi ketikan, nama/nomor pedagang, atau foto ===== */
-const APP_VER="20261230-0447";const JKEY=()=>KEY+"-jejak",JJ={buf:[],sesi:Math.random().toString(36).slice(2,10),layar:"",layarAt:Date.now(),kirim:0};
+const APP_VER="20261230-0616";const JKEY=()=>KEY+"-jejak",JJ={buf:[],sesi:Math.random().toString(36).slice(2,10),layar:"",layarAt:Date.now(),kirim:0};
 try{JJ.buf=JSON.parse(localStorage.getItem(KEY+"-jejak")||"[]");if(!Array.isArray(JJ.buf))JJ.buf=[]}catch(_){JJ.buf=[]}
 const jSimpan=()=>{clearTimeout(jSimpan.h);jSimpan.h=setTimeout(()=>{try{localStorage.setItem(JKEY(),JSON.stringify(JJ.buf))}catch(_){}},400)};
 function jejak(e,v){try{if(!S.user)return;JJ.buf.push({t:new Date().toISOString(),e,u:S.user.email,r:isDev()?"developer":isAdmin()?"admin":"petugas",s:JJ.layar,v:v==null?null:v,k:JJ.sesi});if(JJ.buf.length>2000)JJ.buf.splice(0,JJ.buf.length-2000);jSimpan()}catch(_){}}
@@ -17329,7 +17330,7 @@ document.addEventListener("submit",e=>{
  const hot=window.claude?.hot;const boot=d=>{if(d&&d.u){S.user=userBy(d.u)||null;S.tab=d.tab||"beranda";S.tabs=d.tabs||[{id:"dash"}];S.at=d.at||"dash";S.id=d.id||null;S.draft=d.draft||null}if(!S.user&&location.hash==="#devframe"){try{const pe=window.parent?.__MMT?.S?.user?.email;if(pe&&userBy(pe))S.user=userBy(pe)}catch(_){}}if(!S.user&&BE.sid&&SRV()){try{const x=JSON.parse(localStorage.getItem(KEY+"-sesi")||"null");if(x&&x.email&&userBy(x.email))S.user=userBy(x.email)}catch(_){}}go();if(S.user&&BE.sid)beMulaiSinkron();if(S.user)setTimeout(qrHash,60);if(!navMulai.ok){navMulai.ok=1;navMulai();jLayar()}};
  hot?.snapshot?.(()=>({u:S.user?.email,tab:S.tab,tabs:S.tabs,at:S.at,id:S.id,draft:S.draft?{...S.draft,fotoDepan:null,formTtd:null,extra:[],dagangan:S.draft.dagangan==="sample"?"sample":null}:null}));
  hot?.ready?hot.ready(boot):boot(hot?.data);
- window.__MMT={openTab,go,tState,belumTerkirim,sidikFile,fotoKembar,lapView,_setAI:m=>{BGAI=Promise.resolve(m)},DB:()=>DB,save:()=>save(),S,act,makePDF,rec,kualitas,mount,cetakPDF,svgCetak,pdfFonts,labelPDF,beMasuk,BE,beKirim,beTarik,jKirim};
+ window.__MMT={isUji,openTab,go,tState,belumTerkirim,sidikFile,fotoKembar,lapView,_setAI:m=>{BGAI=Promise.resolve(m)},DB:()=>DB,save:()=>save(),S,act,makePDF,rec,kualitas,mount,cetakPDF,svgCetak,pdfFonts,labelPDF,beMasuk,BE,beKirim,beTarik,jKirim};
 })();
 }
 </script>
