@@ -15576,7 +15576,7 @@ const simpanSesi=()=>{try{localStorage.setItem(KEY+"-sesi",JSON.stringify({sid:B
 function beStatus(s){BE.status=s;const el=$("bestat");if(el)el.textContent=s}
 /* galat di HP petugas dicatat ke Sheet "Log" agar admin tahu (dibatasi 20 per sesi) */
 /* ===== catatan pemakaian: layar, tombol, lama pengisian, isian yang kurang, error. TIDAK mencatat isi ketikan, nama/nomor pedagang, atau foto ===== */
-const APP_VER="20270102-1240";const JKEY=()=>KEY+"-jejak",JJ={buf:[],sesi:Math.random().toString(36).slice(2,10),layar:"",layarAt:Date.now(),kirim:0};
+const APP_VER="20270102-1650";const JKEY=()=>KEY+"-jejak",JJ={buf:[],sesi:Math.random().toString(36).slice(2,10),layar:"",layarAt:Date.now(),kirim:0};
 try{JJ.buf=JSON.parse(localStorage.getItem(KEY+"-jejak")||"[]");if(!Array.isArray(JJ.buf))JJ.buf=[]}catch(_){JJ.buf=[]}
 const jSimpan=()=>{clearTimeout(jSimpan.h);jSimpan.h=setTimeout(()=>{try{localStorage.setItem(JKEY(),JSON.stringify(JJ.buf))}catch(_){}},400)};
 function jejak(e,v){try{if(!S.user)return;JJ.buf.push({t:new Date().toISOString(),e,u:S.user.email,r:isDev()?"developer":isAdmin()?"admin":"petugas",s:JJ.layar,v:v==null?null:v,k:JJ.sesi});if(JJ.buf.length>2000)JJ.buf.splice(0,JJ.buf.length-2000);jSimpan()}catch(_){}}
@@ -15619,13 +15619,14 @@ function syncQ(fn){const jalan=()=>fn();BE.tq=(BE.tq||Promise.resolve()).then(ja
 function beKirim(){if(BE.kirimAntre)return BE.tq;BE.kirimAntre=true;return syncQ(async()=>{BE.kirimAntre=false;await beKirimInti()})}
 async function beKirimInti(){if(!BE.sid||!SRV())return;await SIAP;if(isOff()){beStatus("Tanpa sinyal: perubahan menunggu dikirim");return}BE.busy=true;
  try{try{const jt=await api("tarik",{since:BE.since});await beTarikInti(false,jt)}catch(e){if(/Sesi habis/.test(e.message))throw e}
+  try{if(urutkanUlang())saveLokal()}catch(_){}
   const semua=DB.recs.filter(r=>BE.hash[r.id]!==recHash(r)&&(!isDev()||r.ujiDev)),gagalUp=[];const lapor=/^(kirimsekarang|sync)$/.test(SB.tag);let iU=0;for(const r of semua){if(lapor)sibukPersen(5+iU/Math.max(1,semua.length)*65,`Mengunggah foto data ${iU+1} dari ${semua.length}…`);iU++;try{await beUnggahBerkas(r)}catch(e){if(/Sesi habis|koneksi|waktu habis/i.test(e.message))throw e;gagalUp.push(r.id);catatGalat("Unggah foto "+r.id+": "+e.message)}}
   const dirty=semua.filter(r=>!gagalUp.includes(r.id)); /* satu foto bermasalah tidak menghentikan data lain */
   if(isAdminAsli()){try{await galUnggah()}catch(e){if(/Sesi habis|koneksi|waktu habis/i.test(e.message))throw e;catatGalat("Unggah galeri: "+e.message)}}
   BE.st=BE.st||{};const fhKirim=new Map(dirty.map(r=>[r,fhOf(r)])),mhKirim={};const recs=dirty.map(r=>{const o=serRec(r);if(BE.st[r.id])o._st0=BE.st[r.id];const u=fhUbah(r);if(u)o._ubah=u;return o}),meta={};for(const k of META)if(k!=="hapusId"&&DB[k]!==undefined&&(isAdminAsli()||META_P.includes(k)||(isDev()&&["fitur","rilis"].includes(k)))){const h=JSON.stringify(DB[k]);if(BE.mhash[k]!==h){meta[k]=DB[k];mhKirim[k]=h}}
   if(!recs.length&&!Object.keys(meta).length){beStatus("Tersinkron "+jamNow());return}
   const hashKirim=new Map(dirty.map(r=>[r,recHash(r)]));beStatus(`Mengirim ${recs.length} data…`);if(lapor){sibukPersen(72,`Menyimpan ${recs.length} data ke server…`);sibukPerkiraan(72,96,4000)}const j=await api("kirim",{recs,meta});if(lapor)sibukPersen(98,"Selesai menyimpan…");
-  for(const [a,b] of Object.entries(j.ganti||{})){const r=rec(a);if(r){r.id=b;addLog(r,`Nomor ${a} sudah dipakai perangkat lain, otomatis diganti ${b}`)}}
+  let adaUlang=false;for(const [a,b] of Object.entries(j.ganti||{})){const r=rec(a);if(r){r.id=b;addLog(r,`Nomor ${a} sudah dipakai perangkat lain, otomatis diganti ${b}`);tandaiGanti(r,a,b);if(r.noUlang)adaUlang=true}}if(adaUlang)setTimeout(()=>beKirim(),1500);
   for(const r of dirty)if(j.diterima.includes(r.id)){BE.hash[r.id]=hashKirim.get(r)??recHash(r);BE.st[r.id]=r.status;fhSet(r.id,fhKirim.get(r)||fhOf(r))} /* bila data diubah lagi selama dikirim, perubahan itu tetap tercatat belum terkirim */for(const k of Object.keys(meta))BE.mhash[k]=mhKirim[k]; /* hanya versi yang benar-benar terkirim; perubahan selama pengiriman tetap tercatat belum terkirim */
   let diganti=false;for(const id of j.ditolak||[]){if(/^meta:/.test(id))continue;const i=DB.recs.findIndex(x=>x.id===id);if(i<0)continue;const lokal=DB.recs[i],why=(j.alasan||{})[id]||"ditolak server";
    DB.tolakan=[...(DB.tolakan||[]),{id,at:new Date().toISOString(),alasan:why,data:serRec(lokal)}].slice(-30); /* salinan perubahan yang ditolak tetap disimpan di HP */
@@ -15931,7 +15932,7 @@ function bindForm(){
   if(e.target.id==="fextra"&&e.target.files.length){d.extra=d.extra||[];for(const f of [...e.target.files].slice(0,3-d.extra.length)){try{d.extra.push(await loadHD(f,false))}catch(_){}}e.target.value="";renderExtra()}
   simpanDraf();
  };
- f.addEventListener("submit",e=>{e.preventDefault();submitForm()});
+ f.addEventListener("submit",async e=>{e.preventDefault();if(f.dataset.kirim)return;f.dataset.kirim="1";try{readForm();await segarkanNomor()}finally{delete f.dataset.kirim}submitForm()});
 }
 function submitForm(){
  if(!S.syncing)readForm();const d=S.draft,er=[];const ferr=x=>{const e=$("ferr");if(e)e.textContent=x};
@@ -16756,6 +16757,11 @@ function beriNomorMMT(r){if(r.noMMT)return true;if(r.accAt){r.noMMT=r.id;return 
 /* impor data lama tanpa nomor: nomor MMT di bulan surveynya */
 function nomorMMTImpor(al){const f=fmtMMT(),mi=al+"-15T12:00:00+07:00";DB.cnt.acc=DB.cnt.acc||{};let n=Math.max(+DB.cnt.acc[al]||0,maksNo(f,al))+1,id=nomor(f,n,mi);while(noDipakai(id)){n++;id=nomor(f,n,mi)}DB.cnt.acc[al]=n;return id}
 function renameRec(r,id){const old=r.id;if(old===id)return;r.noPengajuan=old;r.noLama=[...new Set([...(Array.isArray(r.noLama)?r.noLama:[]),old])].slice(-10);r.id=id;for(const x of DB.recs){if(x.maint?.id===old)x.maint.id=id;if(x!==r&&x.maintOf===old)x.maintOf=id;if(x.digantiOleh===old)x.digantiOleh=id}for(const b of [...(DB.batches||[]),...(DB.sjs||[])])if(Array.isArray(b.ids)&&b.ids.includes(old))b.ids=b.ids.map(x=>x===old?id:x);for(const n of [...(DB.notif||[]),...(DB.pmsg||[])])if(n.ref===old)n.ref=id;for(const t of S.tabs){if(t.rec===old){t.rec=id;t.id="r:"+id}}if(S.at==="r:"+old)S.at="r:"+id;for(const k in S.tb)S.tb[k].sel=S.tb[k].sel.map(x=>x===old?id:x);if(PDFS[old]){PDFS[id]=PDFS[old];delete PDFS[old]}}
+/* sebelum memberi nomor survey: tarik penghitung terbaru dari server (maks. 6 detik) supaya nomor berlanjut dari petugas lain */
+async function segarkanNomor(){try{if(!SRV()||!BE.sid||isOff())return;await Promise.race([beTarik(false),new Promise(ok=>setTimeout(ok,6000))])}catch(_){}}
+/* nomor bentrok yang diberi akhiran server (misalnya -2) diganti nomor urut berikutnya setelah penghitung terbaru ditarik */
+function tandaiGanti(r,a,b){if(!r||sudahAcc(r)||!/-\d{1,2}$/.test(b))return;if(uraiNo(fmtSv(),b)||uraiNo(fmtReg(),b))r.noUlang=1}
+function urutkanUlang(){let n=0;for(const r of DB.recs.filter(x=>x.noUlang)){delete r.noUlang;if(sudahAcc(r))continue;const us=uraiNo(fmtSv(),r.id),up=us?null:uraiNo(fmtReg(),r.id);if(!(us||up)||!/-\d{1,2}$/.test(r.id))continue;const old=r.id,nb=us?nomorSurvey(us.m):nomorUrut("reg",fmtReg(),up.m);renameRec(r,nb);if(us)r.noS=nb;else r.noP=nb;addLog(r,`Nomor ${old} diganti ${nb} supaya tetap berurutan`);n++}return n}
 function kuotaInfo(iso){const x=mmtBerikut(iso),now=x.m,used=terpakai(now);return {now,used,sisa:Math.max(0,kuota()-used),m:now,lanjut:!!x.penuh,penuh:!!x.penuh,next:x.id}}
 /* pengaturan lama (format YYMM) dipindah sekali ke format baru MMYY oleh admin */
 function penomoranV2(){const s=DB.set;if(s.noV2)return false;if(!s.nomorFmt||s.nomorFmt===FMT_LAMA.nomorFmt)s.nomorFmt=DEF_SET.nomorFmt;if(!s.regFmt||s.regFmt===FMT_LAMA.regFmt)s.regFmt=DEF_SET.regFmt;if(!s.svFmt)s.svFmt=DEF_SET.svFmt;s.noV2=1;return true}
@@ -17304,7 +17310,7 @@ async function act(a,v,el){
  if(a==="editdata-yes"){const r=rec(v),ch=[];if($("e_h1")){const [o1,o2]=headOf(r),n1=$("e_h1").value.trim(),n2=$("e_h2").value.trim();if(n1!==o1||n2!==o2){r.h1=n1;r.h2=n2;r.hManual=true;ch.push("headline")}const nt=($("e_tag")?.value||"").trim();if(nt!==(r.tag||"")){r.tag=nt;ch.push("tulisan tambahan")}const nb2=($("e_bulat")?.value||"").trim();if($("e_bulat")&&nb2!==(r.bulat||"")){r.bulat=nb2;ch.push("tulisan lingkaran")}}for(const k of ["pemilik","telp","alamat","kel","kec","nama"]){const e=$("e_"+k);if(e&&e.value.trim()&&e.value.trim()!==r[k]){ch.push(k);r[k]=e.value.trim()}}
   if($("e_sedia")){const s=$("e_sedia").value.split(/\n+|;|,(?!\d{3})/).map(x=>x.trim()).filter(Boolean);if(s.join()!==r.sedia.map(polosItem).join()){r.sedia=s;r.isiV2=true;ch.push("isi")}const ct=$("e_cat").value.trim();if(ct!==(r.catatanMMT||"")||!r.isiV3){const C=susunCatatan(ct.split(/\n+/));if(ct!==(r.catatanMMT||"")||C.bulat!==(r.bulat||""))ch.push("catatan");Object.assign(r,{isiV2:true,isiV3:true,catatanMMT:ct,bulat:C.bulat,cetakWa:!!C.nomor,pesanLain:!!C.nomor,telpPesan:C.nomor,pesanLab:C.lab})}const lw=num($("e_lw").value),lh=num($("e_lh").value),se=sizeErr(lw,lh);if(se){$("eerr").textContent=se;return}if(lw!==r.lw||lh!==r.lh){r.lw=lw;r.lh=lh;ch.push("ukuran");if(feAktif(r)){delete r.layout._b;ch.push("desain bebas dikembalikan ke otomatis karena ukuran berubah")}}}
   if(ch.length){if(r.desainBeku&&BEKU_ST.has(r.status))bekukanDesain(r);addLog(r,"Admin mengubah data: "+ch.join(", "));if(r.surveyor)kabar(r.surveyor,`Admin mengubah data ${r.id} · ${r.nama}: ${ch.join(", ")}`,r.id)}save();modal("");go();return toast(ch.length?"Data diperbarui":"Tidak ada perubahan")}
- if(a==="dupok"){S.draft.dupOk=true;modal("");return submitForm()}
+ if(a==="dupok"){S.draft.dupOk=true;modal("");await segarkanNomor();return submitForm()}
  if(a==="catcepat"){const ta=$("catmmt");if(!ta)return;const t=v==="wa"?("Menerima pesanan "+(($("telp")?.value||"").trim()||"")).trim():v;ta.value=(ta.value.trim()?ta.value.trim()+"\n":"")+t;ta.dispatchEvent(new Event("input",{bubbles:true}));ta.focus();ta.setSelectionRange(ta.value.length,ta.value.length);return}
  if(a==="devbuka"){if(!isDev())return;return modal(devPanelHTML())}
  if(a==="devtab"){S.devTab=v;return modal(devPanelHTML())}
